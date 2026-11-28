@@ -18,7 +18,9 @@ const MAX_LENGTH = 200;
 const MAX_NOTES = 2000;
 
 function clean(value: string | undefined): string {
-  return String(value ?? "").trim().replace(/[ \t]+/g, " ");
+  return String(value ?? "")
+    .trim()
+    .replace(/[ \t]+/g, " ");
 }
 
 function isIsoDate(value: string): boolean {
@@ -69,7 +71,9 @@ export function normalizeVisitorLogInput(
   const fullName = clean(input.fullName);
   if (!fullName) {
     throw new UserError(
-      kind === "call" ? "Enter the caller's name." : "Enter the visitor's name.",
+      kind === "call"
+        ? "Enter the caller's name."
+        : "Enter the visitor's name.",
     );
   }
   const company = clean(input.company);

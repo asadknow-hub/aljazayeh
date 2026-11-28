@@ -137,6 +137,23 @@ export function AttendancePanel({
         </p>
       ) : null}
 
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+        {ATTENDANCE_STATUSES.map((status) => (
+          <span key={status.key}>
+            {status.label}:{" "}
+            <span className="font-semibold text-slate-900">
+              {day.rows.filter((row) => row.status === status.key).length}
+            </span>
+          </span>
+        ))}
+        <span>
+          On leave:{" "}
+          <span className="font-semibold text-slate-900">
+            {day.rows.filter((row) => row.derived === "vacation").length}
+          </span>
+        </span>
+      </p>
+
       {ATTENDANCE_GROUPS.map((group) => {
         const rows = day.rows.filter((row) => row.group === group.key);
         if (rows.length === 0) return null;

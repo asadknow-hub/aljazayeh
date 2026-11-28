@@ -5,13 +5,18 @@ import {
 } from "@/lib/forms/definitions";
 
 export type ReceptionSection =
+  | "today"
   | "attendance"
   | "vacation"
   | "visitors"
   | FormType;
 
-/** Reception's sidebar: its own sections, then the forms it raises. */
+/**
+ * Reception's sidebar: the day at a glance, its own sections, then the
+ * forms it raises.
+ */
 export const RECEPTION_SECTIONS: { key: ReceptionSection; label: string }[] = [
+  { key: "today", label: "Today" },
   { key: "attendance", label: "Attendance" },
   { key: "vacation", label: "Vacation" },
   { key: "visitors", label: "Visitors" },
