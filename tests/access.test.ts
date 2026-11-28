@@ -373,16 +373,20 @@ describe("inquiry pipeline", () => {
 
   test("a visitor logged at reception starts an inquiry for the right department", async () => {
     const visitor = await createVisitorLogForUser(people.ravi.userId, ORG, {
+      kind: "visit",
       fullName: "Walk-in Customer",
-      visitDate: "2030-01-05",
+      company: "",
+      phone: "",
+      toSee: "",
+      visitDate: "2026-01-05",
       visitTime: "10:30",
       purpose: "inquiry",
       notes: "Stainless handrail, 12 m",
     });
     // 10:30 in Dubai, whatever timezone the server runs in.
-    assert.equal(visitor.visitedAt, "2030-01-05T06:30:00.000Z");
-    assert.ok(visitor.inquiryId);
-    inquiryId = visitor.inquiryId;
+    assert.equal(visitor.visitedAt, "2026-01-05T06:30:00.000Z");
+    assert.ok(visitor.inquiry);
+    inquiryId = visitor.inquiry.id;
 
     const queue = await listInquiriesForDepartment(
       people.sara.userId,

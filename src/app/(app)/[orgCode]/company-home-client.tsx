@@ -54,8 +54,8 @@ export function CompanyHomeClient({
               My Tasks
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Inquiries assigned to you and documents waiting for your
-              signature.
+              Inquiries assigned to you, jobs waiting in your department
+              for someone to take, and documents waiting for your signature.
             </p>
           </div>
 

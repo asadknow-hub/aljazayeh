@@ -10,7 +10,9 @@ import {
   vacationRequests,
 } from "@/db/schema";
 import { assertCan, can } from "@/lib/access/access";
+import { insertStaffActivityLog } from "@/lib/activity/record";
 import {
+  ATTENDANCE_STATUSES,
   attendanceTotals,
   isAttendanceStatus,
   isWeeklyOff,
@@ -22,7 +24,7 @@ import {
   type AttendanceStatus,
 } from "@/lib/attendance/types";
 import { datesOfMonth, isIsoDate, isIsoMonth } from "@/lib/datetime/calendar";
-import { appDateValue } from "@/lib/datetime/format";
+import { appDateValue, formatFormDate } from "@/lib/datetime/format";
 import { UserError } from "@/lib/errors";
 import { requireOrg, resolveOrg } from "@/lib/org/resolve";
 
@@ -62,6 +64,9 @@ async function loadPeople(
     group: isWorker ? "workers" : "office",
   }));
 }
+
+const markLabel = (status: string) =>
+  ATTENDANCE_STATUSES.find((item) => item.key === status)?.label ?? status;
 
 type Period = { from: string; to: string };
 
@@ -209,6 +214,52 @@ export async function markAttendanceForUser(
           `${person.fullName} had not joined yet on that date.`,
         );
       }
+    }
+
+    // The sheet shows what each day's mark is. The log keeps what the sheet
+    // cannot: what a mark was before it was changed, and that a day was
+    // filled in after the day itself.
+    const before = await loadMarks(tx, org.id, { from: date, to: date });
+    const enteredLate: string[] = [];
+    for (const mark of marks) {
+      const was = before.get(mark.staffId)?.get(date) ?? "";
+      if (was === mark.status) continue;
+      if (!was) {
+        if (date < appDateValue()) {
+          enteredLate.push(people.get(mark.staffId)!.fullName);
+        }
+        continue;
+      }
+      await insertStaffActivityLog(tx, {
+        organizationId: org.id,
+        staffId: mark.staffId,
+        category: "attendance",
+        action: mark.status ? "changed" : "cleared",
+        summary: mark.status ? "Attendance changed" : "Attendance mark removed",
+        details: `${formatFormDate(date)}: ${markLabel(was)} → ${
+          mark.status ? markLabel(mark.status) : "not marked"
+        }`,
+        referenceType: "attendance",
+        referenceId: date,
+        actorUserId: userId,
+      });
+    }
+    if (enteredLate.length > 0) {
+      await insertStaffActivityLog(tx, {
+        organizationId: org.id,
+        staffId: null,
+        category: "attendance",
+        action: "entered_late",
+        summary: "Attendance entered after the day",
+        details: `${formatFormDate(date)}: ${
+          enteredLate.length <= 4
+            ? enteredLate.join(", ")
+            : `${enteredLate.length} people`
+        }`,
+        referenceType: "attendance",
+        referenceId: date,
+        actorUserId: userId,
+      });
     }
 
     const cleared = marks.filter((mark) => mark.status === "");

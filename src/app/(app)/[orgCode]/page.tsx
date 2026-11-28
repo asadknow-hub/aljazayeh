@@ -4,8 +4,15 @@ import { DEPARTMENTS } from "@/lib/departments/catalog";
 import { formatLeavePeriod } from "@/lib/datetime/format";
 import { FORM_DEFINITIONS, formatAmount } from "@/lib/forms/definitions";
 import { listFormsAwaitingMySignature } from "@/lib/forms/queries";
-import { listInquiryTasksForUser } from "@/lib/inquiries/queries";
-import { inquiryStageLabel, stageNumber } from "@/lib/inquiries/stages";
+import {
+  listInquiryTasksForUser,
+  listUnassignedInquiriesForUser,
+} from "@/lib/inquiries/queries";
+import {
+  inquiryStageLabel,
+  stageNumber,
+  workflowDepartmentLabel,
+} from "@/lib/inquiries/stages";
 import { loadOrgPage } from "@/lib/org/page";
 import { listVacationsAwaitingMySignature } from "@/lib/vacation/queries";
 
@@ -18,8 +25,9 @@ export default async function CompanyPage({
 }) {
   const { session, org } = await loadOrgPage((await params).orgCode);
 
-  const [inquiries, leave, forms] = await Promise.all([
+  const [inquiries, unassigned, leave, forms] = await Promise.all([
     listInquiryTasksForUser(session.userId, org.code),
+    listUnassignedInquiriesForUser(session.userId, org.code),
     listVacationsAwaitingMySignature(session.userId, org.code),
     listFormsAwaitingMySignature(session.userId, org.code),
   ]);
@@ -32,6 +40,15 @@ export default async function CompanyPage({
       }`,
       action: reason === "assigned" ? "Open" : "Open and approve",
     })),
+    // Jobs waiting in the person's own department for someone to take.
+    ...unassigned
+      .filter((item) => !inquiries.some((task) => task.inquiry.id === item.id))
+      .map((inquiry) => ({
+        href: `/${org.code}/${inquiry.owningDepartmentKey}/inquiries/${inquiry.id}`,
+        title: `${inquiry.number} · ${inquiry.title || inquiry.customerName}`,
+        detail: `Step ${stageNumber(inquiry.currentStage, inquiry.jobType)} · ${inquiryStageLabel(inquiry.currentStage)} · waiting in ${workflowDepartmentLabel(inquiry.owningDepartmentKey)}, nobody has taken it yet`,
+        action: "Open and take it",
+      })),
     ...leave.map((item) => ({
       href: `/${org.code}/leave/${item.id}`,
       title: `Leave request · ${item.staffName}`,

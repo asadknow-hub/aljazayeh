@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withTenantContext, type DbTransaction } from "@/db/client";
 import { approvalForms, organizationSettings, staffMembers } from "@/db/schema";
 import { assertCan, can, type OrgAccess } from "@/lib/access/access";
+import { insertStaffActivityLog } from "@/lib/activity/record";
 import { nextDocumentNumber } from "@/lib/documents/numbering";
 import { UserError } from "@/lib/errors";
 import {
@@ -193,6 +194,7 @@ export async function createApprovalFormForUser(
       })
       .returning();
     await signAsPreparer(tx, org, userId, type, created!.id);
+    await logForm(tx, org, userId, created!, "raised", "pending");
 
     return toView(org.access, created!, staff?.fullName ?? null);
   });
@@ -248,6 +250,37 @@ async function overtimeLines(
       perHour: pay.perHour.toFixed(2),
       amount: pay.amount.toFixed(2),
     };
+  });
+}
+
+/**
+ * A line in the activity log for something done to a form: raised, signed
+ * by one of its signatories, or rejected. `status` is where the form stands
+ * afterwards.
+ */
+async function logForm(
+  tx: DbTransaction,
+  org: ResolvedOrg,
+  userId: string,
+  form: FormRow,
+  action: "raised" | "signed" | "rejected",
+  status: string,
+  remarks = "",
+) {
+  const type = form.formType as FormType;
+  const definition = FORM_DEFINITIONS[type];
+  const about = definition.summary?.({ fields: form.fields, lines: form.lines });
+  await insertStaffActivityLog(tx, {
+    organizationId: org.id,
+    staffId: form.staffId,
+    category: "form",
+    action,
+    summary: `${definition.title} ${form.referenceNo}`,
+    details: [about, remarks].filter(Boolean).join(" · "),
+    status,
+    referenceType: "approval_form",
+    referenceId: form.id,
+    actorUserId: userId,
   });
 }
 
@@ -471,6 +504,15 @@ export async function signApprovalFormForUser(
         .set({ status: state.status, updatedAt: new Date() })
         .where(eq(approvalForms.id, form.id));
     }
+    await logForm(
+      tx,
+      org,
+      userId,
+      form,
+      input.decision === "rejected" ? "rejected" : "signed",
+      state.status,
+      input.remarks.trim(),
+    );
     return state.status;
   });
 }
