@@ -658,7 +658,13 @@ export const visitorLogs = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    /** "visit" for someone at the door, "call" for a phone call. */
+    kind: text("kind").notNull().default("visit"),
     fullName: text("full_name").notNull(),
+    company: text("company").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    /** Who they came to see or asked for. */
+    toSee: text("to_see").notNull().default(""),
     visitedAt: timestamp("visited_at", { withTimezone: true }).notNull(),
     purpose: text("purpose").notNull(),
     notes: text("notes").notNull().default(""),
@@ -677,6 +683,9 @@ export const visitorLogs = pgTable(
       table.visitedAt,
     ),
     ...orgMemberRecords("visitor_logs"),
+    // An entry made by mistake can be removed; the activity log keeps who
+    // removed what.
+    allowDelete("visitor_logs_member_delete", isOrgMember()),
   ],
 );
 
@@ -991,9 +1000,10 @@ export const staffActivityLogs = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    staffId: uuid("staff_id")
-      .notNull()
-      .references(() => staffMembers.id, { onDelete: "cascade" }),
+    /** The employee it is about; nobody for a visitor or a company form. */
+    staffId: uuid("staff_id").references(() => staffMembers.id, {
+      onDelete: "cascade",
+    }),
     occurredAt: timestamp("occurred_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

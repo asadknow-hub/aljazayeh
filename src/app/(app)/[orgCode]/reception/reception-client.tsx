@@ -102,6 +102,7 @@ export function ReceptionClient({
             <VisitorsPanel
               orgCode={org.code}
               initialVisitors={initialVisitors}
+              staffNames={staffOptions.map((person) => person.fullName)}
             />
           ) : null}
           {isFormType(section) ? (

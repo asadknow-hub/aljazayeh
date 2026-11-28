@@ -502,6 +502,29 @@ export async function listInquiryTasksForUser(
   });
 }
 
+/**
+ * Open jobs nobody has taken yet, in the departments the person works in:
+ * a visitor's inquiry sent over by Reception, or a job another department
+ * has just handed on. They are there for any of the department to take.
+ */
+export async function listUnassignedInquiriesForUser(
+  userId: string,
+  orgCode: string,
+): Promise<InquirySummary[]> {
+  return withTenantContext(userId, async (tx) => {
+    const org = await resolveOrg(tx, userId, orgCode);
+    if (!org) return [];
+    return (await loadInquiryList(tx, org, { openOnly: true })).filter(
+      (inquiry) =>
+        !inquiry.assignedStaffId &&
+        (org.access.departments as string[]).includes(
+          inquiry.owningDepartmentKey,
+        ) &&
+        can.workInquiry(org.access, inquiry.owningDepartmentKey),
+    );
+  });
+}
+
 async function findInquiry(
   tx: DbTransaction,
   org: ResolvedOrg,
@@ -1162,6 +1185,7 @@ async function insertInquiry(
   userId: string,
   values: {
     customerName: string;
+    contact?: string;
     notes: string;
     source: "admin" | "reception_visitor";
     sourceVisitorId?: string;
@@ -1180,6 +1204,7 @@ async function insertInquiry(
         numberCode(INQUIRY_COUNTER_KEY, template?.[STEP_FORM]),
       ),
       customerName: values.customerName,
+      contact: values.contact ?? "",
       notes: values.notes,
       currentStage: "inquiry",
       owningDepartmentKey: departmentForStage(map, "inquiry"),
@@ -1222,13 +1247,29 @@ export async function createStarterInquiryInTx(
   tx: DbTransaction,
   org: ResolvedOrg,
   userId: string,
-  visitor: { id: string; fullName: string; notes: string },
+  visitor: {
+    id: string;
+    kind: string;
+    fullName: string;
+    company: string;
+    phone: string;
+    notes: string;
+  },
 ): Promise<string> {
+  // The customer is the company, if one was given, and the person is who
+  // to ask for there.
   const row = await insertInquiry(tx, org, userId, {
-    customerName: visitor.fullName,
+    customerName: visitor.company || visitor.fullName,
+    contact: visitor.phone,
     notes: visitor.notes,
     source: "reception_visitor",
     sourceVisitorId: visitor.id,
+  });
+  await writeStageRecord(tx, org, row.id, "inquiry", {
+    fields: {
+      contactPerson: visitor.company ? visitor.fullName : "",
+      receivedVia: visitor.kind === "call" ? "phone" : "walk_in",
+    },
   });
 
   await tx

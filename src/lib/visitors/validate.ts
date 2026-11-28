@@ -1,5 +1,10 @@
 import { parseAppDateTime } from "@/lib/datetime/format";
-import type { VisitorLogInput, VisitorPurpose } from "@/lib/visitors/types";
+import {
+  VISITOR_KINDS,
+  type VisitorKind,
+  type VisitorLogInput,
+  type VisitorPurpose,
+} from "@/lib/visitors/types";
 import { UserError } from "@/lib/errors";
 
 const PURPOSE_SET = new Set<VisitorPurpose>([
@@ -9,8 +14,11 @@ const PURPOSE_SET = new Set<VisitorPurpose>([
   "interview",
 ]);
 
-function clean(value: string): string {
-  return value.trim();
+const MAX_LENGTH = 200;
+const MAX_NOTES = 2000;
+
+function clean(value: string | undefined): string {
+  return String(value ?? "").trim().replace(/[ \t]+/g, " ");
 }
 
 function isIsoDate(value: string): boolean {
@@ -42,7 +50,11 @@ function parseVisitedAt(dateValue: string, timeValue: string): Date {
 }
 
 export type NormalizedVisitorLog = {
+  kind: VisitorKind;
   fullName: string;
+  company: string;
+  phone: string;
+  toSee: string;
   visitedAt: Date;
   purpose: VisitorPurpose;
   notes: string;
@@ -51,9 +63,24 @@ export type NormalizedVisitorLog = {
 export function normalizeVisitorLogInput(
   input: VisitorLogInput,
 ): NormalizedVisitorLog {
+  const kind = VISITOR_KINDS.some((item) => item.value === input.kind)
+    ? input.kind
+    : "visit";
   const fullName = clean(input.fullName);
   if (!fullName) {
-    throw new UserError("Enter the visitor name.");
+    throw new UserError(
+      kind === "call" ? "Enter the caller's name." : "Enter the visitor's name.",
+    );
+  }
+  const company = clean(input.company);
+  const phone = clean(input.phone);
+  const toSee = clean(input.toSee);
+  const notes = clean(input.notes);
+  if ([fullName, company, phone, toSee].some((v) => v.length > MAX_LENGTH)) {
+    throw new UserError("One of the details is too long.");
+  }
+  if (notes.length > MAX_NOTES) {
+    throw new UserError("The notes are too long.");
   }
 
   const purpose = input.purpose;
@@ -61,10 +88,10 @@ export function normalizeVisitorLogInput(
     throw new UserError("Select a purpose.");
   }
 
-  return {
-    fullName,
-    visitedAt: parseVisitedAt(input.visitDate, input.visitTime),
-    purpose,
-    notes: clean(input.notes),
-  };
+  const visitedAt = parseVisitedAt(input.visitDate, input.visitTime);
+  if (visitedAt.getTime() > Date.now() + 5 * 60_000) {
+    throw new UserError("A visit or call cannot be logged ahead of time.");
+  }
+
+  return { kind, fullName, company, phone, toSee, visitedAt, purpose, notes };
 }

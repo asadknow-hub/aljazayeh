@@ -226,11 +226,19 @@ Workers and one for Office staff, and prints on one A4 landscape page. Totals co
 as present days; A, vacation and days before joining as absent days; half days separately. Notes
 printed under the sheet are set in Company Settings → Printed forms.
 
-**Visitors** capture name, visit time, purpose, and notes.
+**Visitors** is the register of everyone who comes to the door or calls: walk-in or phone
+call, name, company, phone, who they came to see, purpose (inquiry, progress update, general
+visit, interview), time and notes. An entry can be corrected, and one made by mistake removed;
+the list is searched and filtered (today, this month, all), and the **monthly register**
+(`/{code}/reception/visitors`) prints on A4 landscape.
 
-Purposes include: inquiry, progress update, general visit, interview.
-
-If purpose = **Inquiry**, the system creates a starter inquiry in the same transaction and links visitor ↔ inquiry both ways.
+If the purpose is **Inquiry**, the system starts an inquiry in the same transaction, in the
+department that handles the first step, with the company, contact person, phone, notes and
+channel (walk-in or phone) already on it. That inquiry shows on the home screen of everyone
+in that department, under My Tasks, until one of them takes it. The register entry shows how
+far the inquiry has got ("Step 2 · Quotation · with Rameez"), so Reception can answer the
+customer; it stays on the register and cannot be removed. A visit that turns out to be an
+inquiry starts one when its purpose is corrected.
 
 ### 6.5 Leave requests, signatures and My Tasks
 
@@ -301,7 +309,14 @@ access are shared. Adding a form of this kind for another company means adding t
 
 ### 6.6 All Logs
 
-Linear activity stream (`staff_activity_logs`) across the company — vacation reviews, staff create events, and related operational breadcrumbs. Category/action/summary oriented for a simple ops timeline.
+The company's activity log, newest first, for those who run the company: what was done, about
+whom, and by whom. It keeps staff records (created, activated, logins), leave (requested,
+approved, rejected), the signed forms (raised, each signature, rejected), visitors (logged,
+corrected, removed) and attendance. For attendance the sheet itself is the record of each day;
+the log keeps what the sheet cannot: a mark that was changed or removed, with what it was
+before, and a day that was filled in after the day itself (one line per day). The log is
+filtered by kind and searched. Lines are append-only (`staff_activity_logs`; `staff_id` is
+empty for a line that is about no one employee).
 
 ### 6.7 Inquiries (the core process)
 
