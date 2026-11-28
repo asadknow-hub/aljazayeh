@@ -185,7 +185,9 @@ export function VisitorsPanel({
     setPending(true);
     try {
       await unwrap(removeVisitorLogAction(orgCode, visitor.id));
-      setVisitors((current) => current.filter((item) => item.id !== visitor.id));
+      setVisitors((current) =>
+        current.filter((item) => item.id !== visitor.id),
+      );
       showToast("Entry removed");
       router.refresh();
     } catch (err) {
@@ -207,9 +209,8 @@ export function VisitorsPanel({
             Visitors
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Everyone who comes to the door or calls. An inquiry goes straight
-            to the department that handles it, and shows here how far it has
-            got.
+            Everyone who comes to the door or calls. An inquiry goes straight to
+            the department that handles it, and shows here how far it has got.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -230,7 +231,7 @@ export function VisitorsPanel({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="flex">
+        <div className="flex flex-wrap">
           {PERIODS.map((item) => (
             <button
               key={item.key}
@@ -238,7 +239,7 @@ export function VisitorsPanel({
               aria-pressed={item.key === period}
               onClick={() => setPeriod(item.key)}
               className={[
-                "border px-3 py-1.5 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
+                "border px-2.5 py-1.5 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
                 item.key === period
                   ? "border-primary bg-primary text-white"
                   : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
@@ -253,7 +254,7 @@ export function VisitorsPanel({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search name, company, phone, inquiry no.…"
-          className="field min-w-0 flex-1"
+          className="field min-w-0 flex-1 basis-40"
         />
         <span className="text-sm text-slate-500">
           {shown.length} {shown.length === 1 ? "entry" : "entries"}
@@ -314,7 +315,7 @@ export function VisitorsPanel({
                     </p>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5 text-right">
+                <div className="flex min-w-0 flex-col gap-1.5 sm:items-end sm:text-right">
                   <p className="text-sm text-slate-700">
                     {formatFriendlyDateTime(new Date(item.visitedAt))}
                   </p>
@@ -364,7 +365,9 @@ export function VisitorsPanel({
                 id="visitor-log-title"
                 className="font-display text-base font-semibold text-slate-900"
               >
-                {editing === "new" ? "Log a visitor or call" : "Correct this entry"}
+                {editing === "new"
+                  ? "Log a visitor or call"
+                  : "Correct this entry"}
               </h3>
             </div>
 
@@ -453,8 +456,8 @@ export function VisitorsPanel({
                 </select>
                 {form.purpose === "inquiry" && !editingEntry?.inquiry ? (
                   <span className="text-xs text-slate-500">
-                    Saving starts an inquiry in the department that handles
-                    new inquiries, with these details on it.
+                    Saving starts an inquiry in the department that handles new
+                    inquiries, with these details on it.
                   </span>
                 ) : null}
               </label>
@@ -507,7 +510,11 @@ export function VisitorsPanel({
               >
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={pending}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={pending}
+              >
                 {pending ? "Saving…" : editing === "new" ? "Log it" : "Save"}
               </button>
             </div>

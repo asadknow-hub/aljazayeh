@@ -32,6 +32,7 @@ import {
 import {
   createStaffForUser,
   createStaffLoginForUser,
+  listStaffForUser,
 } from "@/lib/staff/queries";
 import { createVacationRequestForUser } from "@/lib/vacation/queries";
 import { alignDemoWorkflow, loadDemoInquiries } from "@/db/demo-inquiries";
@@ -205,6 +206,8 @@ async function loadCompany(ownerId: string) {
   const didar = await addPerson("didar", "Didar Alam", "Managing Director", [
     "management",
   ]);
+  // Works at the front desk only: what Reception alone can see and do.
+  await addPerson("reema", "Reema", "Receptionist", ["reception"]);
   for (const name of WORKERS) {
     await addStaff(
       name,
@@ -237,8 +240,12 @@ async function loadCompany(ownerId: string) {
     });
   }
 
-  // Attendance for this month up to yesterday, with a few absences.
+  // Attendance for this month up to yesterday, with a few absences, for
+  // everyone on the staff list, the company's owner included.
   const today = appDateValue();
+  const staffList = (await listStaffForUser(owner.id, ORG)).map(
+    (person) => person.id,
+  );
   for (const date of datesOfMonth(today.slice(0, 7)).filter(
     (day) => day < today,
   )) {
@@ -246,7 +253,7 @@ async function loadCompany(ownerId: string) {
       rameez.userId,
       ORG,
       date,
-      Object.values(staffIds).map((staffId, index) => {
+      staffList.map((staffId, index) => {
         const absent = (index * 7 + Number(date.slice(8))) % 23 === 0;
         const status: AttendanceStatus = isWeeklyOff(date)
           ? "off"
@@ -387,7 +394,7 @@ async function loadCompany(ownerId: string) {
   console.log(
     [
       "Demo company loaded: Al Jazeyah Engineering LLC",
-      `  Logins: rameez, hakeem, tabassum, abu, didar  (password ${PASSWORD}, approval PIN ${PIN})`,
+      `  Logins: rameez, hakeem, tabassum, abu, didar, reema  (password ${PASSWORD}, approval PIN ${PIN})`,
       "  The owner login from db:seed sees everything.",
     ].join("\n"),
   );

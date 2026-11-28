@@ -9,7 +9,10 @@ import postgres from "postgres";
 import { namePositions, PASSWORD, PIN, refused } from "./helpers";
 import { getAdminDatabaseUrl } from "@/db/admin-env";
 import { listStaffActivityLogsForUser } from "@/lib/activity/queries";
-import { markAttendanceForUser } from "@/lib/attendance/queries";
+import {
+  getAttendanceGapsForUser,
+  markAttendanceForUser,
+} from "@/lib/attendance/queries";
 import { authenticateUser } from "@/lib/auth/authenticate";
 import { appDateValue } from "@/lib/datetime/format";
 import type { StaffRoleKey } from "@/lib/departments/catalog";
@@ -24,10 +27,13 @@ import {
   listUnassignedInquiriesForUser,
 } from "@/lib/inquiries/queries";
 import { createOrganizationForUser } from "@/lib/org/queries";
+import { getStaffMonthReportForUser } from "@/lib/reception/report";
 import { setApprovalPinForUser } from "@/lib/signoffs/credentials";
 import {
   createStaffForUser,
   createStaffLoginForUser,
+  listStaffForUser,
+  updateStaffSalaryForUser,
 } from "@/lib/staff/queries";
 import {
   createVisitorLogForUser,
@@ -468,6 +474,178 @@ describe("what the activity log keeps of Reception's work", () => {
     );
     assert.ok(
       (await listStaffActivityLogsForUser(people.abu.userId, ORG)).length > 0,
+    );
+  });
+});
+
+describe("the month on one sheet", () => {
+  const MONTH = "2025-05";
+  const sign = (person: Person, formId: string) =>
+    signApprovalFormForUser(person.userId, ORG, formId, {
+      pin: PIN,
+      decision: "approved",
+      remarks: "",
+    });
+  const row = async (reader: Person, month = MONTH) => {
+    const report = await getStaffMonthReportForUser(reader.userId, ORG, month);
+    assert.ok(report);
+    return {
+      report,
+      welder: report.rows.find((item) => item.staffId === welderId)!,
+    };
+  };
+
+  before(async () => {
+    await updateStaffSalaryForUser(owner, ORG, welderId, {
+      salaryAmount: "1800",
+      salaryCurrency: "AED",
+      payFrequency: "monthly",
+      lastSalaryPaidOn: "",
+      salaryNotes: "",
+    });
+    const mark = (
+      date: string,
+      status: "present" | "absent" | "half_day" | "off",
+    ) =>
+      markAttendanceForUser(people.rita.userId, ORG, `${MONTH}-${date}`, [
+        { staffId: welderId, status },
+      ]);
+    await mark("01", "present");
+    await mark("02", "off");
+    await mark("03", "present");
+    await mark("04", "absent");
+    await mark("05", "half_day");
+  });
+
+  test("days somebody was not marked are pointed out, up to yesterday", async () => {
+    const everyone = (await listStaffForUser(owner, ORG)).length;
+    const gaps = await getAttendanceGapsForUser(people.rita.userId, ORG, MONTH);
+    // Only the welder was marked on the 1st; nobody at all on the 6th.
+    assert.deepEqual(gaps[0], { date: `${MONTH}-01`, missing: everyone - 1 });
+    assert.deepEqual(
+      gaps.find((gap) => gap.date === `${MONTH}-06`),
+      { date: `${MONTH}-06`, missing: everyone },
+    );
+    assert.equal(gaps.length, 31);
+
+    // A day everyone is marked on is not a gap, and today never is.
+    const staff = await listStaffForUser(owner, ORG);
+    await markAttendanceForUser(
+      people.rita.userId,
+      ORG,
+      `${MONTH}-01`,
+      staff.map((person) => ({ staffId: person.id, status: "present" })),
+    );
+    assert.equal(
+      (await getAttendanceGapsForUser(people.rita.userId, ORG, MONTH)).length,
+      30,
+    );
+    const thisMonth = await getAttendanceGapsForUser(
+      people.rita.userId,
+      ORG,
+      appDateValue().slice(0, 7),
+    );
+    assert.ok(thisMonth.every((gap) => gap.date < appDateValue()));
+    assert.deepEqual(
+      await getAttendanceGapsForUser(people.adam.userId, ORG, MONTH),
+      [],
+    );
+  });
+
+  test("attendance is counted as on the sheet: OFF with present, half days apart", async () => {
+    const { welder } = await row(people.rita);
+    assert.deepEqual(
+      {
+        present: welder.present,
+        absent: welder.absent,
+        half: welder.half,
+        leave: welder.leave,
+        notMarked: welder.notMarked,
+      },
+      { present: 3, absent: 1, half: 1, leave: 0, notMarked: 26 },
+    );
+    assert.match(welder.employeeCode, /^EMP-\d{4}$/);
+  });
+
+  test("overtime and medical count once approved, in the month they are about", async () => {
+    const overtime = await createApprovalFormForUser(
+      people.rita.userId,
+      ORG,
+      "overtime",
+      {
+        staffId: "",
+        fields: { date: `${MONTH}-03` },
+        lines: [{ staffId: welderId, hours: "3" }],
+      },
+    );
+    const medical = await createApprovalFormForUser(
+      people.rita.userId,
+      ORG,
+      "medical_claim",
+      {
+        staffId: welderId,
+        fields: { date: `${MONTH}-10`, hospital: "Aster", total: "300" },
+        lines: [],
+      },
+    );
+    const waiting = await row(people.rita);
+    assert.equal(waiting.welder.overtimeHours, 0);
+    assert.equal(waiting.welder.medicalShare, 0);
+    assert.equal(waiting.report.awaitingApproval, 2);
+
+    for (const person of [people.abu, people.didar, people.tina]) {
+      await sign(person, overtime.id);
+    }
+    for (const person of [people.tina, people.abu, people.didar]) {
+      await sign(person, medical.id);
+    }
+    const approved = await row(people.rita);
+    assert.equal(approved.welder.overtimeHours, 3);
+    // The company pays 70% of a medical bill; the employee's 30% is his.
+    assert.equal(approved.welder.medicalShare, 90);
+    assert.equal(approved.report.awaitingApproval, 0);
+    // Nothing of it leaks into another month.
+    assert.equal((await row(people.rita, "2025-06")).welder.overtimeHours, 0);
+  });
+
+  test("overtime pay is on the report for those who may see pay, not for Reception", async () => {
+    const forReception = await row(people.rita);
+    assert.equal(forReception.report.showsPay, false);
+    assert.equal(forReception.welder.overtimeAmount, null);
+
+    const forOwner = await row(people.abu);
+    assert.equal(forOwner.report.showsPay, true);
+    // 1800 / 30 / 9 = 6.67 an hour, x 3 hours.
+    assert.equal(forOwner.welder.overtimeAmount, 20.01);
+  });
+
+  test("a fine counts in the month the notice was raised, once approved", async () => {
+    const fine = await createApprovalFormForUser(
+      people.rita.userId,
+      ORG,
+      "fine_notice",
+      {
+        staffId: welderId,
+        fields: { reason: "been late", amount: "75" },
+        lines: [],
+      },
+    );
+    for (const person of [people.adam, people.tina, people.abu, people.didar]) {
+      await sign(person, fine.id);
+    }
+    const thisMonth = appDateValue().slice(0, 7);
+    assert.equal((await row(people.rita, thisMonth)).welder.fines, 75);
+    assert.equal((await row(people.rita)).welder.fines, 0);
+  });
+
+  test("the report is Reception's; other departments cannot open it", async () => {
+    assert.equal(
+      await getStaffMonthReportForUser(people.adam.userId, ORG, MONTH),
+      null,
+    );
+    assert.equal(
+      await getStaffMonthReportForUser(people.rita.userId, ORG, "May 2025"),
+      null,
     );
   });
 });

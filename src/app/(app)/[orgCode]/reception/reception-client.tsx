@@ -4,9 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AttendancePanel } from "@/app/(app)/[orgCode]/reception/attendance-panel";
 import { LeavePanel } from "@/app/(app)/[orgCode]/reception/leave-panel";
+import { TodayPanel } from "@/app/(app)/[orgCode]/reception/today-panel";
 import { VisitorsPanel } from "@/app/(app)/[orgCode]/reception/visitors-panel";
 import { FormsPanel } from "@/components/forms/forms-panel";
 import { usePageTitle } from "@/components/providers/page-title-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { unwrap } from "@/lib/actions/result";
+import { getAttendanceDayAction } from "@/lib/attendance/actions";
 import type { AttendanceDay } from "@/lib/attendance/types";
 import {
   isFormType,
@@ -29,6 +33,8 @@ type ReceptionClientProps = {
   /** The forms Reception raises, by kind. */
   forms: Partial<Record<FormType, ApprovalFormView[]>>;
   initialAttendance: AttendanceDay;
+  /** Earlier days of this month on which somebody has no mark. */
+  attendanceGaps: { date: string; missing: number }[];
   /** Today's date in Dubai. */
   today: string;
   initialSection: ReceptionSection;
@@ -41,6 +47,7 @@ export function ReceptionClient({
   initialVisitors,
   forms,
   initialAttendance,
+  attendanceGaps,
   today,
   initialSection,
 }: ReceptionClientProps) {
@@ -48,9 +55,29 @@ export function ReceptionClient({
   const router = useRouter();
   const [section, setSection] = useState<ReceptionSection>(initialSection);
 
+  /** A day other than today that Attendance was asked to open on. */
+  const [otherDay, setOtherDay] = useState<AttendanceDay | null>(null);
+  const { showToast } = useToast();
+
   function selectSection(next: ReceptionSection) {
+    setOtherDay(null);
     setSection(next);
     router.replace(`/${org.code}/reception?section=${next}`, { scroll: false });
+  }
+
+  /** Go to a section; Attendance can be opened on an earlier day. */
+  async function open(next: ReceptionSection, date?: string) {
+    if (next !== "attendance" || !date || date === today) {
+      selectSection(next);
+      return;
+    }
+    try {
+      const day = await unwrap(getAttendanceDayAction(org.code, date));
+      selectSection("attendance");
+      setOtherDay(day);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not open that day.");
+    }
   }
 
   return (
@@ -83,11 +110,25 @@ export function ReceptionClient({
         </aside>
 
         <div className="min-w-0 flex-1 p-4 sm:p-6">
-          {section === "attendance" ? (
-            <AttendancePanel
+          {section === "today" ? (
+            <TodayPanel
               orgCode={org.code}
               today={today}
-              initialDay={initialAttendance}
+              day={initialAttendance}
+              vacations={initialVacations}
+              visitors={initialVisitors}
+              forms={forms}
+              gaps={attendanceGaps}
+              onOpen={open}
+            />
+          ) : null}
+          {section === "attendance" ? (
+            <AttendancePanel
+              // Opened on another day, it starts afresh on that day.
+              key={otherDay?.date ?? today}
+              orgCode={org.code}
+              today={today}
+              initialDay={otherDay ?? initialAttendance}
             />
           ) : null}
           {section === "vacation" ? (

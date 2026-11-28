@@ -1,11 +1,13 @@
 import { monthTitle } from "@/lib/attendance/types";
-import { appDateValue, appTimeValue, formatFormDate } from "@/lib/datetime/format";
 import {
-  visitorPurposeLabel,
-  type VisitorLogView,
-} from "@/lib/visitors/types";
+  appDateValue,
+  appTimeValue,
+  formatFormDate,
+} from "@/lib/datetime/format";
+import { visitorPurposeLabel, type VisitorLogView } from "@/lib/visitors/types";
 
-const cell = "border border-black px-1.5 py-1 align-top";
+const cell =
+  "border border-black px-1.5 py-1 align-top leading-tight print:py-[1.5px]";
 const head = `${cell} bg-[#c8c8c8] text-center font-semibold`;
 
 /**
@@ -38,7 +40,10 @@ export function VisitorRegister({
             </th>
           </tr>
           <tr>
-            <th colSpan={9} className={`${cell} text-center text-[12px] font-normal`}>
+            <th
+              colSpan={9}
+              className={`${cell} text-center text-[12px] font-normal`}
+            >
               VISITOR AND CALL REGISTER - {monthTitle(month)}
             </th>
           </tr>

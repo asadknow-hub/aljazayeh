@@ -1,7 +1,10 @@
 import { can } from "@/lib/access/access";
 import { notFound } from "next/navigation";
 import { ReceptionClient } from "@/app/(app)/[orgCode]/reception/reception-client";
-import { getAttendanceDayForUser } from "@/lib/attendance/queries";
+import {
+  getAttendanceDayForUser,
+  getAttendanceGapsForUser,
+} from "@/lib/attendance/queries";
 import { appDateValue } from "@/lib/datetime/format";
 import { formTypesRaisedIn } from "@/lib/forms/definitions";
 import { listApprovalFormsForUser } from "@/lib/forms/queries";
@@ -30,12 +33,13 @@ export default async function ReceptionPage({
 
   const today = appDateValue();
   const formTypes = formTypesRaisedIn("reception");
-  const [staff, vacations, visitors, attendance, ...formLists] =
+  const [staff, vacations, visitors, attendance, gaps, ...formLists] =
     await Promise.all([
       listStaffOptionsForUser(session.userId, org.code),
       listOrgVacationRequestsForUser(session.userId, org.code),
       listVisitorLogsForUser(session.userId, org.code),
       getAttendanceDayForUser(session.userId, org.code, today),
+      getAttendanceGapsForUser(session.userId, org.code, today.slice(0, 7)),
       ...formTypes.map((type) =>
         listApprovalFormsForUser(session.userId, org.code, type),
       ),
@@ -45,7 +49,7 @@ export default async function ReceptionPage({
   const section = firstParam((await searchParams).section);
   const initialSection: ReceptionSection = isReceptionSection(section)
     ? section
-    : "attendance";
+    : "today";
 
   return (
     <ReceptionClient
@@ -57,6 +61,7 @@ export default async function ReceptionPage({
         formTypes.map((type, index) => [type, formLists[index]]),
       )}
       initialAttendance={attendance}
+      attendanceGaps={gaps}
       today={today}
       initialSection={initialSection}
     />

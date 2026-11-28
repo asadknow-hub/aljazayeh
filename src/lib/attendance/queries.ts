@@ -305,6 +305,75 @@ export async function markAttendanceForUser(
   return day;
 }
 
+/** One person's month: a cell for every date. */
+export type MonthAttendance = {
+  staffId: string;
+  fullName: string;
+  group: AttendanceGroup;
+  cells: AttendanceCell[];
+};
+
+/**
+ * Everyone's attendance for a month: current staff who had joined by then,
+ * plus anyone who was marked in it.
+ */
+export async function loadMonthAttendance(
+  tx: DbTransaction,
+  organizationId: string,
+  month: string,
+): Promise<{ dates: string[]; people: MonthAttendance[] }> {
+  const dates = datesOfMonth(month);
+  const period = { from: dates[0]!, to: dates.at(-1)! };
+  const marks = await loadMarks(tx, organizationId, period);
+  const leave = await loadApprovedLeave(tx, organizationId, period);
+
+  const people = (await loadPeople(tx, organizationId))
+    .filter(
+      (person) =>
+        marks.has(person.id) ||
+        (person.status === "active" &&
+          (!person.joinedOn || person.joinedOn <= period.to)),
+    )
+    .map((person) => ({
+      staffId: person.id,
+      fullName: person.fullName,
+      group: person.group,
+      cells: dates.map<AttendanceCell>(
+        (date) =>
+          // A mark wins: someone back early from leave is simply present.
+          marks.get(person.id)?.get(date) ??
+          derivedCell(person, date, leave.get(person.id)),
+      ),
+    }));
+  return { dates, people };
+}
+
+/**
+ * The days of a month, up to yesterday, on which somebody has no mark: the
+ * sheet for the month is not complete until these are filled in.
+ */
+export async function getAttendanceGapsForUser(
+  userId: string,
+  orgCode: string,
+  month: string,
+): Promise<{ date: string; missing: number }[]> {
+  if (!isIsoMonth(month)) return [];
+
+  return withTenantContext(userId, async (tx) => {
+    const org = await resolveOrg(tx, userId, orgCode);
+    if (!org || !can.useReception(org.access)) return [];
+
+    const today = appDateValue();
+    const { dates, people } = await loadMonthAttendance(tx, org.id, month);
+    return dates
+      .map((date, index) => ({
+        date,
+        missing: people.filter((person) => person.cells[index] === "").length,
+      }))
+      .filter((day) => day.date < today && day.missing > 0);
+  });
+}
+
 /** The monthly Employee Attendance Sheet for the workshop or the office. */
 export async function getAttendanceSheetForUser(
   userId: string,
@@ -318,11 +387,7 @@ export async function getAttendanceSheetForUser(
     const org = await resolveOrg(tx, userId, orgCode);
     if (!org || !can.useReception(org.access)) return null;
 
-    const dates = datesOfMonth(month);
-    const period = { from: dates[0]!, to: dates.at(-1)! };
-    const people = await loadPeople(tx, org.id);
-    const marks = await loadMarks(tx, org.id, period);
-    const leave = await loadApprovedLeave(tx, org.id, period);
+    const { dates, people } = await loadMonthAttendance(tx, org.id, month);
 
     const [settings] = await tx
       .select({ notes: organizationSettings.attendanceSheetNotes })
@@ -332,27 +397,12 @@ export async function getAttendanceSheetForUser(
 
     const rows = people
       .filter((person) => person.group === group)
-      // Current staff who had joined by this month, plus anyone marked in it.
-      .filter(
-        (person) =>
-          marks.has(person.id) ||
-          (person.status === "active" &&
-            (!person.joinedOn || person.joinedOn <= period.to)),
-      )
-      .map((person) => {
-        const cells = dates.map<AttendanceCell>(
-          (date) =>
-            // A mark wins: someone back early from leave is simply present.
-            marks.get(person.id)?.get(date) ??
-            derivedCell(person, date, leave.get(person.id)),
-        );
-        return {
-          staffId: person.id,
-          fullName: person.fullName,
-          cells,
-          totals: attendanceTotals(cells),
-        };
-      });
+      .map((person) => ({
+        staffId: person.staffId,
+        fullName: person.fullName,
+        cells: person.cells,
+        totals: attendanceTotals(person.cells),
+      }));
 
     return {
       companyName: org.name,

@@ -208,13 +208,15 @@ someone else is put in that position: forms wait for the holder's signature.
 
 ### 6.4 Reception
 
-Sidebar sections:
+Sidebar sections: **Today**, Attendance, Vacation, Visitors, and the forms Reception raises
+(Fine notices, Medical amounts, Overtime).
 
-| Section | Status |
-| --- | --- |
-| Attendance | Built — daily marking and the printable monthly sheet |
-| Vacation | Built — create leave requests for staff |
-| Visitors | Built |
+**Today** is what Reception opens on, the day at a glance: how many are marked and who is not
+in (not marked yet, absent, half day, on leave); who is away, back within three days, or going
+on leave within a week; visitors and calls today; the leave requests and forms Reception raised
+that are still being signed or were rejected in the last two weeks; and what has been left
+undone: earlier days of the month on which somebody has no mark (each opens Attendance on that
+day) and inquiries Reception sent that nobody has taken yet.
 
 **Attendance** follows the company's paper "Employee Attendance Sheet". Reception marks each
 person once a day: P (present), A (absent), HF (half day), MD or OFF (Friday is the weekly day
@@ -225,6 +227,14 @@ The **monthly sheet** (`/{code}/reception/attendance`) is laid out like the pape
 Workers and one for Office staff, and prints on one A4 landscape page. Totals count P, OFF and MD
 as present days; A, vacation and days before joining as absent days; half days separately. Notes
 printed under the sheet are set in Company Settings → Printed forms.
+
+The **monthly staff report** (`/{code}/reception/report`) puts the month for every employee on
+one sheet: present, absent, half and leave days, days not marked, overtime hours, fines and
+the employee's 30% of medical bills. It is what the salaries are worked out from, so only
+approved forms count, each in the month it is about (overtime by the day worked, a medical
+bill by its date, a fine by the day the notice was raised); forms still being signed are
+counted in a note under the sheet. The overtime amount is a column only for those who may see
+pay (`can.seeOvertimePay`). Code: `src/lib/reception/report.ts`.
 
 **Visitors** is the register of everyone who comes to the door or calls: walk-in or phone
 call, name, company, phone, who they came to see, purpose (inquiry, progress update, general
