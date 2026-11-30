@@ -9,6 +9,7 @@ export type ReceptionSection =
   | "attendance"
   | "vacation"
   | "visitors"
+  | "notices"
   | FormType;
 
 /**
@@ -24,6 +25,7 @@ export const RECEPTION_SECTIONS: { key: ReceptionSection; label: string }[] = [
     key: type,
     label: FORM_DEFINITIONS[type].listLabel,
   })),
+  { key: "notices", label: "Notices & warnings" },
 ];
 
 export function isReceptionSection(value: string): value is ReceptionSection {

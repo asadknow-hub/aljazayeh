@@ -45,6 +45,7 @@ export const ACTIVITY_CATEGORIES = [
   { key: "vacation", label: "Leave" },
   { key: "visitor", label: "Visitors" },
   { key: "form", label: "Forms" },
+  { key: "notice", label: "Notices" },
 ] as const;
 
 export function activityCategoryLabel(category: string): string {

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AttendancePanel } from "@/app/(app)/[orgCode]/reception/attendance-panel";
 import { LeavePanel } from "@/app/(app)/[orgCode]/reception/leave-panel";
+import { NoticesPanel } from "@/app/(app)/[orgCode]/reception/notices-panel";
 import { TodayPanel } from "@/app/(app)/[orgCode]/reception/today-panel";
 import { VisitorsPanel } from "@/app/(app)/[orgCode]/reception/visitors-panel";
 import { FormsPanel } from "@/components/forms/forms-panel";
@@ -21,6 +22,7 @@ import {
   RECEPTION_SECTIONS,
   type ReceptionSection,
 } from "@/lib/reception/sections";
+import type { NoticeView } from "@/lib/notices/types";
 import type { StaffOption } from "@/lib/staff/types";
 import type { VacationRequestView } from "@/lib/vacation/types";
 import type { VisitorLogView } from "@/lib/visitors/types";
@@ -35,6 +37,9 @@ type ReceptionClientProps = {
   initialAttendance: AttendanceDay;
   /** Earlier days of this month on which somebody has no mark. */
   attendanceGaps: { date: string; missing: number }[];
+  /** Notices and warnings the signed-in person may see. */
+  notices: NoticeView[];
+  canIssueNotice: boolean;
   /** Today's date in Dubai. */
   today: string;
   initialSection: ReceptionSection;
@@ -48,6 +53,8 @@ export function ReceptionClient({
   forms,
   initialAttendance,
   attendanceGaps,
+  notices,
+  canIssueNotice,
   today,
   initialSection,
 }: ReceptionClientProps) {
@@ -119,6 +126,7 @@ export function ReceptionClient({
               visitors={initialVisitors}
               forms={forms}
               gaps={attendanceGaps}
+              notices={notices}
               onOpen={open}
             />
           ) : null}
@@ -144,6 +152,13 @@ export function ReceptionClient({
               orgCode={org.code}
               initialVisitors={initialVisitors}
               staffNames={staffOptions.map((person) => person.fullName)}
+            />
+          ) : null}
+          {section === "notices" ? (
+            <NoticesPanel
+              orgCode={org.code}
+              notices={notices}
+              canIssue={canIssueNotice}
             />
           ) : null}
           {isFormType(section) ? (

@@ -149,6 +149,19 @@ export function resolveChain(
   });
 }
 
+/**
+ * A document that names its own signers instead of taking them from the
+ * chart, such as a notice an owner issues to an employee. `type` is what
+ * its signatures are filed under.
+ */
+export type NamedSigners = { type: string; boxes: ChainBox[] };
+
+/** What is being signed: a kind of document, or one with its own signers. */
+export type SignedDocument = DocumentType | NamedSigners;
+
+/** The key of the box of a person named on the document itself. */
+export const namedSignerKey = (staffId: string) => `staff:${staffId}`;
+
 /** The documents a position signs: every one for an owner, by role otherwise. */
 export function documentsSignedBy(
   position: Pick<SigningPosition, "block" | "signsAs">,

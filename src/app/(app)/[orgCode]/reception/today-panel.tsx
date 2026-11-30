@@ -10,6 +10,7 @@ import {
   type ApprovalFormView,
   type FormType,
 } from "@/lib/forms/definitions";
+import type { NoticeView } from "@/lib/notices/types";
 import type { ReceptionSection } from "@/lib/reception/sections";
 import type { VacationRequestView } from "@/lib/vacation/types";
 import type { VisitorLogView } from "@/lib/visitors/types";
@@ -23,6 +24,8 @@ type TodayPanelProps = {
   forms: Partial<Record<FormType, ApprovalFormView[]>>;
   /** Earlier days of this month on which somebody has no mark. */
   gaps: { date: string; missing: number }[];
+  /** Notices and warnings the signed-in person may see. */
+  notices: NoticeView[];
   /** Go to a section; for attendance, on a given day. */
   onOpen: (section: ReceptionSection, date?: string) => void;
 };
@@ -85,6 +88,7 @@ export function TodayPanel({
   visitors,
   forms,
   gaps,
+  notices,
   onOpen,
 }: TodayPanelProps) {
   // Attendance today.
@@ -118,6 +122,7 @@ export function TodayPanel({
     (item) => appDateValue(new Date(item.visitedAt)) === today,
   );
   const calls = todays.filter((item) => item.kind === "call").length;
+  const toHandOver = notices.filter((item) => item.status === "ready");
   const waitingInquiries = visitors.filter(
     (item) =>
       item.inquiry?.open && item.inquiry.state.includes("not taken yet"),
@@ -365,13 +370,34 @@ export function TodayPanel({
         </Block>
 
         <Block title="Left undone">
-          {gaps.length + waitingInquiries.length === 0 ? (
+          {gaps.length + waitingInquiries.length + toHandOver.length === 0 ? (
             <p>
-              Nothing: the month is marked up to yesterday and every inquiry
-              Reception sent has been picked up.
+              Nothing: the month is marked up to yesterday, every inquiry
+              Reception sent has been picked up and no notice is waiting to
+              be handed over.
             </p>
           ) : (
             <div className="flex flex-col gap-3">
+              {toHandOver.length > 0 ? (
+                <div>
+                  <p className="font-medium text-slate-900">
+                    Notices signed and waiting to be handed over
+                  </p>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {toHandOver.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          href={`/${orgCode}/notices/${item.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {item.referenceNo} · {item.staffName} ·{" "}
+                          {item.subject}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               {gaps.length > 0 ? (
                 <div>
                   <p className="font-medium text-slate-900">

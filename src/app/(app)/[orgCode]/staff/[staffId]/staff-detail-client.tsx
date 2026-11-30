@@ -8,6 +8,7 @@ import { useToast } from "@/components/providers/toast-provider";
 import { StaffLoginSection } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-login-section";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
+  formatFriendlyDate,
   formatFriendlyDateTime,
   formatLeavePeriod,
 } from "@/lib/datetime/format";
@@ -38,6 +39,7 @@ import {
   type VacationListFilter,
   type VacationRequestView,
 } from "@/lib/vacation/types";
+import { noticeTitle, type NoticeView } from "@/lib/notices/types";
 import { unwrap } from "@/lib/actions/result";
 
 const SECTION_LABELS: Record<StaffDetailSection, string> = {
@@ -45,6 +47,7 @@ const SECTION_LABELS: Record<StaffDetailSection, string> = {
   salary: "Salary",
   contract: "Contract",
   vacation: "Vacation",
+  notices: "Notices",
   login: "Login",
   actions: "Actions",
 };
@@ -53,6 +56,8 @@ type StaffDetailClientProps = {
   org: { id: string; name: string; code: string };
   initialStaff: StaffView;
   initialVacations: VacationRequestView[];
+  /** The notices and warnings issued to this person. */
+  notices: NoticeView[];
   initialSection: StaffDetailSection;
   viewer: { staffId: string; canManageCompany: boolean };
   /** Departments the company does not have; nobody is put in those. */
@@ -63,6 +68,7 @@ export function StaffDetailClient({
   org,
   initialStaff,
   initialVacations: vacations,
+  notices,
   initialSection,
   viewer,
   closedDepartments,
@@ -787,6 +793,52 @@ export function StaffDetailClient({
                     ))}
                   </ul>
                 )}
+              </SectionShell>
+            ) : null}
+
+            {section === "notices" ? (
+              <SectionShell
+                title="Notices and warnings"
+                description="What the company has issued to this person, and whether it has reached them."
+              >
+                <div className="flex flex-col gap-3 px-4 py-4 sm:px-5">
+                  <div>
+                    <Link
+                      href={`/${org.code}/notices/new?staff=${staff.id}`}
+                      className="btn btn-primary btn-sm"
+                    >
+                      New notice or warning
+                    </Link>
+                  </div>
+                  {notices.length === 0 ? (
+                    <p className="text-sm text-slate-600">
+                      Nothing has been issued to {staff.fullName}.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+                      {notices.map((item) => (
+                        <li key={item.id}>
+                          <Link
+                            href={`/${org.code}/notices/${item.id}`}
+                            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2.5 text-sm transition hover:bg-slate-50"
+                          >
+                            <span className="min-w-0 break-words">
+                              <span className="font-medium text-slate-900">
+                                {noticeTitle(item.kind)}
+                              </span>{" "}
+                              · {item.subject}
+                              <span className="block text-xs text-slate-500">
+                                {item.referenceNo} ·{" "}
+                                {formatFriendlyDate(new Date(item.createdAt))}
+                              </span>
+                            </span>
+                            <span className="text-slate-600">{item.state}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </SectionShell>
             ) : null}
 
