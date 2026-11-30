@@ -141,6 +141,20 @@
       "when": 1796038332057,
       "tag": "0019_staff_documents_holidays_times",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796039564181,
+      "tag": "0020_leave_balance_and_return",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796039925469,
+      "tag": "0021_delivery_register",
+      "breakpoints": true
     }
   ]
 }

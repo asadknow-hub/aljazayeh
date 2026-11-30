@@ -44,6 +44,7 @@ export const ACTIVITY_CATEGORIES = [
   { key: "attendance", label: "Attendance" },
   { key: "vacation", label: "Leave" },
   { key: "visitor", label: "Visitors" },
+  { key: "delivery", label: "Courier & documents" },
   { key: "form", label: "Forms" },
   { key: "notice", label: "Notices" },
 ] as const;

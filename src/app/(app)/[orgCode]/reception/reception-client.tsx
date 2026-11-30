@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AttendancePanel } from "@/app/(app)/[orgCode]/reception/attendance-panel";
+import { DeliveriesPanel } from "@/app/(app)/[orgCode]/reception/deliveries-panel";
 import { LeavePanel } from "@/app/(app)/[orgCode]/reception/leave-panel";
 import { NoticesPanel } from "@/app/(app)/[orgCode]/reception/notices-panel";
 import { PhoneListPanel } from "@/app/(app)/[orgCode]/reception/phone-list-panel";
@@ -23,11 +24,15 @@ import {
   RECEPTION_SECTIONS,
   type ReceptionSection,
 } from "@/lib/reception/sections";
+import type { DeliveryView } from "@/lib/deliveries/types";
 import type { NoticeView } from "@/lib/notices/types";
 import type { StaffContact } from "@/lib/staff/document-queries";
 import type { ExpiringDocument } from "@/lib/staff/documents";
 import type { StaffOption } from "@/lib/staff/types";
-import type { VacationRequestView } from "@/lib/vacation/types";
+import type {
+  LeaveBalanceRow,
+  VacationRequestView,
+} from "@/lib/vacation/types";
 import type { VisitorLogView } from "@/lib/visitors/types";
 
 type ReceptionClientProps = {
@@ -47,6 +52,10 @@ type ReceptionClientProps = {
   contacts: StaffContact[];
   /** Staff papers that have run out or are about to. */
   expiringDocuments: ExpiringDocument[];
+  /** Everyone's annual leave: earned, taken and in hand today. */
+  leaveBalances: LeaveBalanceRow[];
+  /** What has come in and gone out, newest first. */
+  deliveries: DeliveryView[];
   /** Today's date in Dubai. */
   today: string;
   initialSection: ReceptionSection;
@@ -64,6 +73,8 @@ export function ReceptionClient({
   canIssueNotice,
   contacts,
   expiringDocuments,
+  leaveBalances,
+  deliveries,
   today,
   initialSection,
 }: ReceptionClientProps) {
@@ -137,6 +148,7 @@ export function ReceptionClient({
               gaps={attendanceGaps}
               notices={notices}
               expiringDocuments={expiringDocuments}
+              deliveries={deliveries}
               onOpen={open}
             />
           ) : null}
@@ -155,12 +167,20 @@ export function ReceptionClient({
               today={today}
               staffOptions={staffOptions}
               requests={initialVacations}
+              balances={leaveBalances}
             />
           ) : null}
           {section === "visitors" ? (
             <VisitorsPanel
               orgCode={org.code}
               initialVisitors={initialVisitors}
+              staffNames={staffOptions.map((person) => person.fullName)}
+            />
+          ) : null}
+          {section === "deliveries" ? (
+            <DeliveriesPanel
+              orgCode={org.code}
+              initialDeliveries={deliveries}
               staffNames={staffOptions.map((person) => person.fullName)}
             />
           ) : null}

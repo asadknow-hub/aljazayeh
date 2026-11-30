@@ -28,7 +28,12 @@ import {
   type AttendanceSheet,
   type AttendanceStatus,
 } from "@/lib/attendance/types";
-import { datesOfMonth, isIsoDate, isIsoMonth } from "@/lib/datetime/calendar";
+import {
+  addDays,
+  datesOfMonth,
+  isIsoDate,
+  isIsoMonth,
+} from "@/lib/datetime/calendar";
 import { appDateValue, formatFormDate } from "@/lib/datetime/format";
 import { UserError } from "@/lib/errors";
 import { isUuid } from "@/lib/ids";
@@ -118,6 +123,7 @@ async function loadApprovedLeave(
       staffId: vacationRequests.staffId,
       startDate: vacationRequests.startDate,
       endDate: vacationRequests.endDate,
+      returnedOn: vacationRequests.returnedOn,
     })
     .from(vacationRequests)
     .where(
@@ -131,8 +137,14 @@ async function loadApprovedLeave(
 
   const leave = new Map<string, Period[]>();
   for (const row of rows) {
+    // Back early, the days after the return are working days again.
+    const to =
+      row.returnedOn && row.returnedOn <= row.endDate
+        ? addDays(row.returnedOn, -1)
+        : row.endDate;
+    if (to < row.startDate) continue;
     const ranges = leave.get(row.staffId) ?? [];
-    ranges.push({ from: row.startDate, to: row.endDate });
+    ranges.push({ from: row.startDate, to });
     leave.set(row.staffId, ranges);
   }
   return leave;

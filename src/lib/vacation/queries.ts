@@ -10,7 +10,12 @@ import {
 } from "@/db/schema";
 import { assertCan, can } from "@/lib/access/access";
 import { insertStaffActivityLog } from "@/lib/activity/record";
-import { addDays, durationInYearsAndMonths } from "@/lib/datetime/calendar";
+import {
+  addDays,
+  durationInYearsAndMonths,
+  isIsoDate,
+} from "@/lib/datetime/calendar";
+import { appDateValue, formatFormDate } from "@/lib/datetime/format";
 import { departmentLabel } from "@/lib/departments/catalog";
 import { UserError } from "@/lib/errors";
 import { isUuid } from "@/lib/ids";
@@ -25,7 +30,14 @@ import {
   signNextStep,
 } from "@/lib/signoffs/queries";
 import {
+  leaveBalanceOn,
+  leaveDaysLate,
+  leaveDaysTaken,
+  type LeaveAccount,
+} from "@/lib/vacation/balance";
+import {
   leaveTypeLabel,
+  type LeaveBalanceRow,
   type LeaveDocument,
   type LeaveDraftContext,
   type LeaveType,
@@ -56,7 +68,329 @@ function toView(
     reason: row.reason,
     status: row.status as VacationStatus,
     createdAt: row.createdAt.toISOString(),
+    returnedOn: row.returnedOn,
+    daysLate: leaveDaysLate(row),
+    daysTaken: leaveDaysTaken(row),
   };
+}
+
+/**
+ * What everyone's annual leave balance is worked out from: where the count
+ * starts, what was in hand then, and the annual leave approved since.
+ */
+async function loadLeaveAccounts(
+  tx: DbTransaction,
+  organizationId: string,
+): Promise<Map<string, LeaveAccount>> {
+  const [settings] = await tx
+    .select({ perYear: organizationSettings.annualLeaveDays })
+    .from(organizationSettings)
+    .where(eq(organizationSettings.organizationId, organizationId))
+    .limit(1);
+  const perYear = settings?.perYear ?? 30;
+
+  const people = await tx
+    .select({
+      id: staffMembers.id,
+      joinedOn: staffMembers.joinedOn,
+      opening: staffMembers.leaveOpeningBalance,
+      openingDate: staffMembers.leaveOpeningDate,
+    })
+    .from(staffMembers)
+    .where(eq(staffMembers.organizationId, organizationId));
+  const leaves = await tx
+    .select()
+    .from(vacationRequests)
+    .where(
+      and(
+        eq(vacationRequests.organizationId, organizationId),
+        eq(vacationRequests.status, "approved"),
+        eq(vacationRequests.leaveType, "annual"),
+      ),
+    );
+
+  return new Map(
+    people.map((person) => {
+      // A balance brought forward starts the count afresh on its day.
+      const from = person.openingDate ?? person.joinedOn ?? "";
+      return [
+        person.id,
+        {
+          from,
+          opening: person.openingDate ? Number(person.opening) : 0,
+          perYear,
+          taken: leaves
+            .filter(
+              (leave) =>
+                leave.staffId === person.id && from && leave.startDate >= from,
+            )
+            .reduce((days, leave) => days + leaveDaysTaken(leave), 0),
+        },
+      ];
+    }),
+  );
+}
+
+/** Everyone's annual leave: earned, taken and in hand today. */
+export async function listLeaveBalancesForUser(
+  userId: string,
+  orgCode: string,
+): Promise<LeaveBalanceRow[]> {
+  return withTenantContext(userId, async (tx) => {
+    const org = await resolveOrg(tx, userId, orgCode);
+    if (!org || !can.useReception(org.access)) return [];
+
+    const accounts = await loadLeaveAccounts(tx, org.id);
+    const today = appDateValue();
+    const people = await tx
+      .select({
+        id: staffMembers.id,
+        fullName: staffMembers.fullName,
+        employeeCode: staffMembers.employeeCode,
+        joinedOn: staffMembers.joinedOn,
+      })
+      .from(staffMembers)
+      .where(
+        and(
+          eq(staffMembers.organizationId, org.id),
+          eq(staffMembers.status, "active"),
+        ),
+      )
+      .orderBy(asc(staffMembers.fullName));
+
+    return people.map((person) => {
+      const account = accounts.get(person.id)!;
+      const balance = leaveBalanceOn(account, today);
+      return {
+        staffId: person.id,
+        fullName: person.fullName,
+        employeeCode: person.employeeCode,
+        joinedOn: person.joinedOn ?? "",
+        from: account.from,
+        opening: account.opening,
+        earned: balance?.earned ?? 0,
+        taken: account.taken,
+        balance: balance?.balance ?? null,
+      };
+    });
+  });
+}
+
+/**
+ * Bring a balance forward for someone: the annual leave they had in hand on
+ * a day, from before the system kept count. Their leave is counted from
+ * that day on. Clearing the day counts from the joining date again.
+ */
+export async function setLeaveOpeningForUser(
+  userId: string,
+  orgCode: string,
+  staffId: string,
+  input: { balance: string; asOf: string },
+): Promise<LeaveBalanceRow> {
+  const asOf = String(input.asOf ?? "").trim();
+  const balance = Number(String(input.balance ?? "").trim() || "0");
+  if (asOf && (!isIsoDate(asOf) || asOf > appDateValue())) {
+    throw new UserError("Enter the day the balance was counted on.");
+  }
+  if (Number.isNaN(balance) || balance < -365 || balance > 365) {
+    throw new UserError("Enter the days in hand as a number.");
+  }
+  if (!asOf && balance !== 0) {
+    throw new UserError("Say on which day that balance was in hand.");
+  }
+
+  await withTenantContext(userId, async (tx) => {
+    const org = await requireOrg(tx, userId, orgCode);
+    assertCan(can.manageStaff(org.access));
+    const [staff] = isUuid(staffId)
+      ? await tx
+          .select({ id: staffMembers.id })
+          .from(staffMembers)
+          .where(
+            and(
+              eq(staffMembers.id, staffId),
+              eq(staffMembers.organizationId, org.id),
+            ),
+          )
+          .limit(1)
+      : [];
+    if (!staff) throw new UserError("Staff member not found.");
+    await tx
+      .update(staffMembers)
+      .set({
+        leaveOpeningBalance: (asOf ? balance : 0).toFixed(1),
+        leaveOpeningDate: asOf || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(staffMembers.id, staff.id));
+    await insertStaffActivityLog(tx, {
+      organizationId: org.id,
+      staffId: staff.id,
+      category: "vacation",
+      action: "balance_set",
+      summary: "Leave balance brought forward",
+      details: asOf
+        ? `${balance} days in hand on ${formatFormDate(asOf)}`
+        : "Counted from the joining date",
+      referenceType: "staff_member",
+      referenceId: staff.id,
+      actorUserId: userId,
+    });
+  });
+
+  const row = (await withTenantContext(userId, async (tx) => {
+    const org = await requireOrg(tx, userId, orgCode);
+    const account = (await loadLeaveAccounts(tx, org.id)).get(staffId)!;
+    const [person] = await tx
+      .select({
+        fullName: staffMembers.fullName,
+        employeeCode: staffMembers.employeeCode,
+        joinedOn: staffMembers.joinedOn,
+      })
+      .from(staffMembers)
+      .where(eq(staffMembers.id, staffId))
+      .limit(1);
+    const balanceNow = leaveBalanceOn(account, appDateValue());
+    return {
+      staffId,
+      fullName: person!.fullName,
+      employeeCode: person!.employeeCode,
+      joinedOn: person!.joinedOn ?? "",
+      from: account.from,
+      opening: account.opening,
+      earned: balanceNow?.earned ?? 0,
+      taken: account.taken,
+      balance: balanceNow?.balance ?? null,
+    };
+  })) satisfies LeaveBalanceRow;
+  return row;
+}
+
+/** One person's annual leave balance, for their staff record. */
+export async function getLeaveBalanceForUser(
+  userId: string,
+  orgCode: string,
+  staffId: string,
+): Promise<LeaveBalanceRow | null> {
+  if (!isUuid(staffId)) return null;
+  return withTenantContext(userId, async (tx) => {
+    const org = await resolveOrg(tx, userId, orgCode);
+    if (!org || !can.manageStaff(org.access)) return null;
+    const account = (await loadLeaveAccounts(tx, org.id)).get(staffId);
+    const [person] = await tx
+      .select({
+        fullName: staffMembers.fullName,
+        employeeCode: staffMembers.employeeCode,
+        joinedOn: staffMembers.joinedOn,
+      })
+      .from(staffMembers)
+      .where(
+        and(
+          eq(staffMembers.id, staffId),
+          eq(staffMembers.organizationId, org.id),
+        ),
+      )
+      .limit(1);
+    if (!account || !person) return null;
+    const balance = leaveBalanceOn(account, appDateValue());
+    return {
+      staffId,
+      fullName: person.fullName,
+      employeeCode: person.employeeCode,
+      joinedOn: person.joinedOn ?? "",
+      from: account.from,
+      opening: account.opening,
+      earned: balance?.earned ?? 0,
+      taken: account.taken,
+      balance: balance?.balance ?? null,
+    };
+  });
+}
+
+/**
+ * Reception confirms the day someone was back on duty after their leave.
+ * Back later than due is recorded as late; back early gives the unused days
+ * back to their balance.
+ */
+export async function confirmLeaveReturnForUser(
+  userId: string,
+  orgCode: string,
+  requestId: string,
+  input: { returnedOn: string; note: string },
+): Promise<VacationRequestView> {
+  const note = String(input.note ?? "").trim();
+  if (!isIsoDate(input.returnedOn) || input.returnedOn > appDateValue()) {
+    throw new UserError("Enter the day they were back on duty.");
+  }
+  if (note.length > 300) throw new UserError("The note is too long.");
+
+  return withTenantContext(userId, async (tx) => {
+    const org = await requireOrg(tx, userId, orgCode);
+    assertCan(can.useReception(org.access));
+    const [found] = isUuid(requestId)
+      ? await tx
+          .select({
+            request: vacationRequests,
+            fullName: staffMembers.fullName,
+            jobTitle: staffMembers.jobTitle,
+          })
+          .from(vacationRequests)
+          .innerJoin(staffMembers, eq(staffMembers.id, vacationRequests.staffId))
+          .where(
+            and(
+              eq(vacationRequests.id, requestId),
+              eq(vacationRequests.organizationId, org.id),
+            ),
+          )
+          .limit(1)
+      : [];
+    if (!found) throw new UserError("Leave request not found.");
+    const { request } = found;
+    if (request.status !== "approved") {
+      throw new UserError("Only approved leave has a return to confirm.");
+    }
+    if (input.returnedOn <= request.startDate) {
+      throw new UserError(
+        "They cannot be back before the leave started. If the leave was not taken, say so in the note and enter the day after it started.",
+      );
+    }
+
+    const [updated] = await tx
+      .update(vacationRequests)
+      .set({
+        returnedOn: input.returnedOn,
+        returnNote: note,
+        updatedAt: new Date(),
+      })
+      .where(eq(vacationRequests.id, request.id))
+      .returning();
+    const late = leaveDaysLate(updated!);
+    const due = addDays(request.endDate, 1);
+    await insertStaffActivityLog(tx, {
+      organizationId: org.id,
+      staffId: request.staffId,
+      category: "vacation",
+      action: "returned",
+      summary:
+        late > 0
+          ? `Back from leave ${late} ${late === 1 ? "day" : "days"} late`
+          : input.returnedOn < due
+            ? "Back from leave early"
+            : "Back from leave on time",
+      details: [
+        `Due ${formatFormDate(due)}, back ${formatFormDate(input.returnedOn)}`,
+        note,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      status: "approved",
+      dayCount: leaveDaysTaken(updated!),
+      referenceType: "vacation_request",
+      referenceId: request.id,
+      actorUserId: userId,
+    });
+    return toView(updated!, found);
+  });
 }
 
 async function loadRequests(
@@ -272,7 +606,10 @@ export async function getLeaveDocumentForUser(
       .where(eq(staffDepartmentAssignments.staffId, staff.id));
 
     const [previous] = await tx
-      .select({ endDate: vacationRequests.endDate })
+      .select({
+        endDate: vacationRequests.endDate,
+        returnedOn: vacationRequests.returnedOn,
+      })
       .from(vacationRequests)
       .where(
         and(
@@ -312,7 +649,9 @@ export async function getLeaveDocumentForUser(
         workingDuration: staff.joinedOn
           ? durationInYearsAndMonths(staff.joinedOn, request.startDate)
           : "",
-        previousReturn: previous ? addDays(previous.endDate, 1) : "",
+        previousReturn: previous
+          ? (previous.returnedOn ?? addDays(previous.endDate, 1))
+          : "",
       },
       jobHandledBy: request.jobHandledBy,
       leaveAvailableDays: request.leaveAvailableDays,
@@ -355,10 +694,12 @@ export async function getLeaveDraftContextForUser(
         eq(staffMembers.id, staffDepartmentAssignments.staffId),
       )
       .where(eq(staffMembers.organizationId, org.id));
+    const accounts = await loadLeaveAccounts(tx, org.id);
     const approved = await tx
       .select({
         staffId: vacationRequests.staffId,
         endDate: vacationRequests.endDate,
+        returnedOn: vacationRequests.returnedOn,
       })
       .from(vacationRequests)
       .where(
@@ -402,9 +743,13 @@ export async function getLeaveDraftContextForUser(
         homeCountryContact: person.homeCountryContact,
         passportNumber: person.passportNumber,
         joinedOn: person.joinedOn ?? "",
-        approvedLeaveEnds: approved
+        previousLeaves: approved
           .filter((item) => item.staffId === person.id)
-          .map((item) => item.endDate),
+          .map((item) => ({
+            endDate: item.endDate,
+            backOn: item.returnedOn ?? addDays(item.endDate, 1),
+          })),
+        leaveAccount: accounts.get(person.id)!,
       })),
     };
   });

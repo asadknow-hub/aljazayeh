@@ -16,6 +16,7 @@ import {
   saveCompanySettingsForUser,
 } from "@/lib/company-settings/queries";
 import { addDays, datesOfMonth } from "@/lib/datetime/calendar";
+import { createDeliveryForUser } from "@/lib/deliveries/queries";
 import { appDateValue } from "@/lib/datetime/format";
 import type { StaffRoleKey } from "@/lib/departments/catalog";
 import type { FormType } from "@/lib/forms/definitions";
@@ -46,7 +47,10 @@ import {
   createStaffLoginForUser,
   listStaffForUser,
 } from "@/lib/staff/queries";
-import { createVacationRequestForUser } from "@/lib/vacation/queries";
+import {
+  createVacationRequestForUser,
+  signVacationRequestForUser,
+} from "@/lib/vacation/queries";
 import { alignDemoWorkflow, loadDemoInquiries } from "@/db/demo-inquiries";
 
 /**
@@ -252,9 +256,40 @@ async function loadCompany(ownerId: string) {
     });
   }
 
-  // Attendance for this month up to yesterday, with a few absences, for
-  // everyone on the staff list, the company's owner included.
   const today = appDateValue();
+  const everyone = [rameez, hakeem, tabassum, abu, didar];
+
+  // A leave that ended the day before yesterday: he was due back yesterday
+  // and Reception has not yet confirmed the day he returned.
+  const backFromLeave = {
+    staffId: staffIds["Jashim"]!,
+    from: addDays(today, -9),
+    to: addDays(today, -2),
+  };
+  const ended = await createVacationRequestForUser(rameez.userId, ORG, {
+    staffId: backFromLeave.staffId,
+    startDate: backFromLeave.from,
+    endDate: backFromLeave.to,
+    leaveType: "annual",
+    reason: "Family visit",
+    jobHandledBy: "Rahim",
+    leaveAvailableDays: "",
+    officeComments: "",
+  });
+  for (let round = 0; round < everyone.length; round += 1) {
+    for (const person of everyone) {
+      // Only the person whose turn it is can sign; the others are refused.
+      await signVacationRequestForUser(person.userId, ORG, ended.id, {
+        pin: PIN,
+        decision: "approved",
+        remarks: "",
+      }).catch(() => null);
+    }
+  }
+
+  // Attendance for this month up to yesterday, with a few absences, for
+  // everyone on the staff list, the company's owner included. Nobody is
+  // marked on a day of approved leave.
   const staffList = (await listStaffForUser(owner.id, ORG)).map(
     (person) => person.id,
   );
@@ -265,19 +300,25 @@ async function loadCompany(ownerId: string) {
       rameez.userId,
       ORG,
       date,
-      staffList.map((staffId, index) => {
-        const absent = (index * 7 + Number(date.slice(8))) % 23 === 0;
-        const status: AttendanceStatus = isWeeklyOff(date)
-          ? "off"
-          : absent
-            ? "absent"
-            : "present";
-        return { staffId, status };
-      }),
+      staffList
+        .map((staffId, index) => {
+          const absent = (index * 7 + Number(date.slice(8))) % 23 === 0;
+          const status: AttendanceStatus = isWeeklyOff(date)
+            ? "off"
+            : absent
+              ? "absent"
+              : "present";
+          return { staffId, status };
+        })
+        .filter(
+          (mark) =>
+            mark.staffId !== backFromLeave.staffId ||
+            date < backFromLeave.from ||
+            date > backFromLeave.to,
+        ),
     );
   }
 
-  const everyone = [rameez, hakeem, tabassum, abu, didar];
   /** Raise a form; `approve` signs every box, otherwise it waits at the first. */
   const raise = async (
     by: Person,
@@ -391,6 +432,44 @@ async function loadCompany(ownerId: string) {
     ],
     true,
   );
+
+  await raise(
+    rameez,
+    "salary_advance",
+    staffIds["Robel"]!,
+    {
+      amount: "1500",
+      months: "3",
+      neededOn: addDays(today, 3),
+      reason: "Family emergency at home",
+    },
+    [],
+    false,
+  );
+
+  // What came in and went out at the front desk: one parcel still waits.
+  await createDeliveryForUser(rameez.userId, ORG, {
+    direction: "in",
+    kind: "parcel",
+    description: "Box of welding rods",
+    party: "Al Futtaim Trading",
+    carrier: "Aramex",
+    trackingNo: "AWB 3344 7781",
+    staffName: "Hakeem",
+    date: today,
+    time: "00:01",
+  });
+  await createDeliveryForUser(rameez.userId, ORG, {
+    direction: "out",
+    kind: "cheque",
+    description: "Cheque 000451",
+    party: "Emirates Steel",
+    carrier: "Company driver",
+    trackingNo: "",
+    staffName: "Tabassum Banu",
+    date: addDays(today, -1),
+    time: "11:30",
+  });
 
   await createVacationRequestForUser(rameez.userId, ORG, {
     staffId: staffIds["Mahafujur"]!,

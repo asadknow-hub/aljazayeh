@@ -16,6 +16,7 @@ export const FORM_TYPES = [
   "material_request",
   "verbal_work_approval",
   "overtime",
+  "salary_advance",
 ] as const;
 
 export type FormType = (typeof FORM_TYPES)[number];
@@ -65,6 +66,8 @@ export type FormDefinition = {
   amount: (answers: FormAnswers) => number | null;
   /** One line saying what a form of this kind is, for lists. */
   summary?: (answers: FormAnswers) => string;
+  /** A rule of its own: what is wrong with the answers, or null. */
+  check?: (answers: FormAnswers) => string | null;
   /** Said under the lines while the form is being filled in. */
   linesNote?: string;
 };
@@ -319,7 +322,48 @@ export const FORM_DEFINITIONS: Record<FormType, FormDefinition> = {
     linesNote:
       "The hours fill in from the start and end time. What each person is paid is worked out from their salary when the sheet is sent, and is shown to Accounts and the owners.",
   },
+  salary_advance: {
+    title: "Salary Advance Request",
+    listLabel: "Salary advances",
+    itemLabel: "salary advance request",
+    counterKey: "ADV",
+    raisedIn: "reception",
+    aboutEmployee: true,
+    fields: [
+      {
+        key: "amount",
+        label: "Advance asked for (AED)",
+        type: "amount",
+        required: true,
+      },
+      {
+        key: "months",
+        label: "Taken back over (months)",
+        type: "number",
+        required: true,
+        defaultValue: "1",
+      },
+      { key: "neededOn", label: "Needed by", type: "date" },
+      { key: "reason", label: "Reason", type: "longtext", required: true },
+    ],
+    lineColumns: [],
+    amount: ({ fields }) => number(fields.amount),
+    check: ({ fields }) => {
+      const months = number(fields.months);
+      if (!(number(fields.amount) > 0)) return "Enter the advance asked for.";
+      if (!Number.isInteger(months) || months < 1 || months > 24) {
+        return "It is taken back over 1 to 24 months of salary.";
+      }
+      return null;
+    },
+  },
 };
+
+/** What is taken from each month's salary to repay an advance. */
+export function advanceInstalment(fields: Record<string, string>): number {
+  const months = number(fields.months) || 1;
+  return Math.round((number(fields.amount) / months) * 100) / 100;
+}
 
 /** Forms raised from Reception, and from each department's workspace. */
 export function formTypesRaisedIn(

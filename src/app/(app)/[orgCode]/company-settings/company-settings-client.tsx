@@ -45,6 +45,7 @@ const EDITABLE_KEYS: FieldKey[] = [
   "attendanceSheetNotes",
   "workStartsAt",
   "lateAfterMinutes",
+  "annualLeaveDays",
   "address",
   "addressArabic",
   "poBox",
@@ -249,6 +250,7 @@ export function CompanySettingsClient({
           attendanceSheetNotes: form.attendanceSheetNotes,
           workStartsAt: form.workStartsAt,
           lateAfterMinutes: form.lateAfterMinutes,
+          annualLeaveDays: form.annualLeaveDays,
           address: form.address,
           addressArabic: form.addressArabic,
           poBox: form.poBox,
@@ -460,12 +462,13 @@ export function CompanySettingsClient({
 
                 <div className="border-t border-slate-200 px-4 py-3 sm:px-5">
                   <h3 className="font-display text-sm font-semibold text-slate-900">
-                    Working day
+                    Working day and leave
                   </h3>
                   <p className="mt-1 text-sm text-slate-600">
                     When Reception notes the time someone came in, it is
-                    measured against this: later than the minutes allowed is
-                    late.
+                    measured against the start: later than the minutes allowed
+                    is late. Leave balances are worked out from the days of
+                    annual leave a year of service earns.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5">
@@ -490,6 +493,22 @@ export function CompanySettingsClient({
                       onChange={(event) =>
                         updateField(
                           "lateAfterMinutes",
+                          event.target.value.replace(/\D/g, ""),
+                        )
+                      }
+                      className="field"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="field-label">
+                      Annual leave earned in a year (days)
+                    </span>
+                    <input
+                      inputMode="numeric"
+                      value={form.annualLeaveDays}
+                      onChange={(event) =>
+                        updateField(
+                          "annualLeaveDays",
                           event.target.value.replace(/\D/g, ""),
                         )
                       }

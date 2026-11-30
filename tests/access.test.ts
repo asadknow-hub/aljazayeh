@@ -202,6 +202,7 @@ describe("who can do what", () => {
     attendanceSheetNotes: "",
     workStartsAt: "08:00",
     lateAfterMinutes: "10",
+    annualLeaveDays: "30",
     address: "",
     addressArabic: "",
     poBox: "",

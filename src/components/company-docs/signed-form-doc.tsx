@@ -96,6 +96,9 @@ export function SignedFormDoc({
     reason: "Family visit",
     status: "pending",
     createdAt,
+    returnedOn: null,
+    daysLate: 0,
+    daysTaken: 0,
     company,
     employee: {
       designation: SAMPLE_EMPLOYEE.jobTitle,

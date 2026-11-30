@@ -17,6 +17,8 @@ export type CompanySettingsInput = {
   workStartsAt: string;
   /** Minutes after the start that still count as on time. */
   lateAfterMinutes: string;
+  /** Days of annual leave a year of service earns. */
+  annualLeaveDays: string;
   /** Printed on quotations, invoices and the other customer documents. */
   address: string;
   addressArabic: string;

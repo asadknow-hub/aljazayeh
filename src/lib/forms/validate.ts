@@ -82,5 +82,8 @@ export function normalizeFormAnswers(
     throw new UserError("Add at least one line.");
   }
 
+  const wrong = definition.check?.({ fields, lines });
+  if (wrong) throw new UserError(wrong);
+
   return { fields, lines };
 }

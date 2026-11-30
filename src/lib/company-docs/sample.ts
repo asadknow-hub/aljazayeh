@@ -414,6 +414,16 @@ export function sampleFormAnswers(
           },
         ],
       };
+    case "salary_advance":
+      return {
+        fields: {
+          amount: "1500",
+          months: "3",
+          neededOn: addDays(today, 3),
+          reason: "Family emergency at home",
+        },
+        lines: [],
+      };
     case "overtime":
       return {
         fields: { date: today, food: "30" },

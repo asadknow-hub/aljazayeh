@@ -24,11 +24,21 @@ import {
   saveCompanySettingsForUser,
 } from "@/lib/company-settings/queries";
 import { addDays } from "@/lib/datetime/calendar";
+import {
+  collectDeliveryForUser,
+  createDeliveryForUser,
+  listDeliveriesForUser,
+  removeDeliveryForUser,
+  updateDeliveryForUser,
+} from "@/lib/deliveries/queries";
+import { waitsAtReception, type DeliveryInput } from "@/lib/deliveries/types";
 import { authenticateUser } from "@/lib/auth/authenticate";
 import { appDateValue } from "@/lib/datetime/format";
 import type { StaffRoleKey } from "@/lib/departments/catalog";
+import { printedForm } from "@/lib/forms/print";
 import {
   createApprovalFormForUser,
+  getApprovalFormDocumentForUser,
   signApprovalFormForUser,
 } from "@/lib/forms/queries";
 import {
@@ -657,6 +667,45 @@ describe("the month on one sheet", () => {
     assert.equal((await row(people.rita)).welder.fines, 0);
   });
 
+  test("a salary advance is checked, verified by Accounts, approved by the owners and counted", async () => {
+    const advance = (fields: Record<string, string>) =>
+      createApprovalFormForUser(people.rita.userId, ORG, "salary_advance", {
+        staffId: welderId,
+        fields: { reason: "Family emergency", ...fields },
+        lines: [],
+      });
+    await refused(advance({ amount: "0", months: "1" }), /advance asked for/);
+    await refused(advance({ amount: "900", months: "0" }), /1 to 24 months/);
+    await refused(advance({ amount: "900", months: "2.5" }), /1 to 24 months/);
+    await refused(
+      createApprovalFormForUser(people.adam.userId, ORG, "salary_advance", {
+        staffId: welderId,
+        fields: { amount: "900", months: "3", reason: "Rent" },
+        lines: [],
+      }),
+      /permission/,
+    );
+
+    const form = await advance({ amount: "1000", months: "3" });
+    assert.match(form.referenceNo, /ADV/);
+    const printed = printedForm(
+      (await getApprovalFormDocumentForUser(people.rita.userId, ORG, form.id))!,
+    );
+    // 1000 over three months of salary: 333.33 from each.
+    assert.deepEqual(printed.table?.rows[0], ["1,000.00", "3 MONTHS", "333.33"]);
+    assert.equal(printed.employeeBox, "ADVANCE RECEIVED BY KHAIRUL ISLAM");
+
+    const thisMonth = appDateValue().slice(0, 7);
+    assert.equal((await row(people.rita, thisMonth)).welder.advances, 0);
+    // The owners are not asked before Accounts has verified it.
+    await refused(sign(people.abu, form.id), /turn|waiting|sign/i);
+    assert.equal(await sign(people.tina, form.id), "pending");
+    assert.equal(await sign(people.abu, form.id), "pending");
+    assert.equal(await sign(people.didar, form.id), "approved");
+    assert.equal((await row(people.rita, thisMonth)).welder.advances, 1000);
+    assert.equal((await row(people.rita)).welder.advances, 0);
+  });
+
   test("the report is Reception's; other departments cannot open it", async () => {
     assert.equal(
       await getStaffMonthReportForUser(people.adam.userId, ORG, MONTH),
@@ -948,5 +997,136 @@ describe("when people come in and leave", () => {
     assert.equal((await rowOf(welderId)).lateMinutes, 0);
     await times(welderId, "08:31", "17:30");
     assert.equal((await rowOf(welderId)).lateMinutes, 1);
+  });
+});
+
+describe("the courier and document register", () => {
+  const today = appDateValue();
+  const item = (patch: Partial<DeliveryInput> = {}): DeliveryInput => ({
+    direction: "in",
+    kind: "parcel",
+    description: "Box of welding rods",
+    party: "Al Futtaim Trading",
+    carrier: "Aramex",
+    trackingNo: "AWB 4471",
+    staffName: "Hakeem",
+    date: today,
+    time: "00:01",
+    ...patch,
+  });
+  let parcelId: string;
+  let chequeId: string;
+
+  test("only Reception keeps it; it says what the item is and is not entered ahead of time", async () => {
+    await refused(
+      createDeliveryForUser(people.adam.userId, ORG, item()),
+      /permission/,
+    );
+    await refused(
+      createDeliveryForUser(
+        people.rita.userId,
+        ORG,
+        item({ description: "  " }),
+      ),
+      /Describe what it is/,
+    );
+    await refused(
+      createDeliveryForUser(
+        people.rita.userId,
+        ORG,
+        item({ date: addDays(today, 2) }),
+      ),
+      /ahead of time/,
+    );
+    await refused(
+      createDeliveryForUser(
+        people.rita.userId,
+        ORG,
+        item({ date: "2026-02-31" }),
+      ),
+      /valid date/,
+    );
+    assert.deepEqual(await listDeliveriesForUser(people.adam.userId, ORG), []);
+  });
+
+  test("something received waits at Reception until it is handed over, once", async () => {
+    const parcel = await createDeliveryForUser(people.rita.userId, ORG, item());
+    parcelId = parcel.id;
+    assert.equal(waitsAtReception(parcel), true);
+    assert.equal(parcel.loggedByName, "Rita");
+
+    await refused(
+      collectDeliveryForUser(people.rita.userId, ORG, parcelId, " "),
+      /who collected it/,
+    );
+    const handed = await collectDeliveryForUser(
+      people.rita.userId,
+      ORG,
+      parcelId,
+      "Hakeem",
+    );
+    assert.equal(handed.collectedBy, "Hakeem");
+    assert.equal(waitsAtReception(handed), false);
+    await refused(
+      collectDeliveryForUser(people.rita.userId, ORG, parcelId, "Someone"),
+      /already collected by Hakeem/,
+    );
+  });
+
+  test("something sent out never waits to be collected", async () => {
+    const cheque = await createDeliveryForUser(
+      people.rita.userId,
+      ORG,
+      item({
+        direction: "out",
+        kind: "cheque",
+        description: "Cheque 000451",
+        party: "Emirates Steel",
+        carrier: "Company driver",
+        trackingNo: "",
+        staffName: "Tina",
+      }),
+    );
+    chequeId = cheque.id;
+    assert.equal(waitsAtReception(cheque), false);
+    await refused(
+      collectDeliveryForUser(people.rita.userId, ORG, chequeId, "Tina"),
+      /Only something received/,
+    );
+    const list = await listDeliveriesForUser(people.rita.userId, ORG);
+    assert.deepEqual(list.map((entry) => entry.id).sort(), [
+      chequeId,
+      parcelId,
+    ].sort());
+  });
+
+  test("a correction and a removal are kept in the log", async () => {
+    const corrected = await updateDeliveryForUser(
+      people.rita.userId,
+      ORG,
+      chequeId,
+      item({
+        direction: "out",
+        kind: "cheque",
+        description: "Cheque 000452",
+        party: "Emirates Steel",
+        carrier: "Company driver",
+        trackingNo: "",
+        staffName: "Tina",
+      }),
+    );
+    assert.equal(corrected.description, "Cheque 000452");
+    await removeDeliveryForUser(people.rita.userId, ORG, chequeId);
+    await refused(
+      removeDeliveryForUser(people.rita.userId, ORG, chequeId),
+      /no longer there/,
+    );
+    assert.deepEqual(await log(5), [
+      "delivery/removed: Sent out: cheque, Cheque 000452 | to Emirates Steel · Company driver · sent by Tina",
+      "delivery/corrected: Sent out: cheque, Cheque 000452 | to Emirates Steel · Company driver · sent by Tina",
+      "delivery/sent: Sent out: cheque, Cheque 000451 | to Emirates Steel · Company driver · sent by Tina",
+      "delivery/collected: Received: parcel, Box of welding rods | by Hakeem",
+      "delivery/received: Received: parcel, Box of welding rods | from Al Futtaim Trading · Aramex · AWB 4471 · for Hakeem",
+    ]);
   });
 });
