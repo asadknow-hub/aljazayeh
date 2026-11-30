@@ -4,6 +4,7 @@
  */
 import { appDateValue, formatFormDate } from "@/lib/datetime/format";
 import {
+  advanceInstalment,
   FORM_DEFINITIONS,
   MEDICAL_COMPANY_SHARE,
   VAT_RATE,
@@ -239,6 +240,39 @@ export function printedForm(form: ApprovalFormDocument): PrintedForm {
         employeeBox: null,
         managingRemarks: true,
       };
+
+    case "salary_advance": {
+      const months = num(fields.months) || 1;
+      const given = Boolean(fields.amount?.trim());
+      return {
+        orientation: "portrait",
+        details: [
+          ...reference,
+          ["EMPLOYEE", employeeName],
+          ["PROFESSION", form.employee?.jobTitle ?? ""],
+          ["REASON", fields.reason ?? ""],
+          ["NEEDED BY", date("neededOn")],
+        ],
+        detailsRight: [],
+        table: {
+          columns: [
+            "ADVANCE ASKED FOR (AED)",
+            "TAKEN BACK OVER",
+            "FROM EACH MONTH'S SALARY (AED)",
+          ],
+          rows: [
+            [
+              typed(fields.amount),
+              given ? `${months} ${months === 1 ? "MONTH" : "MONTHS"}` : "",
+              given ? money(advanceInstalment(fields)) : "",
+            ],
+          ],
+        },
+        letter: [],
+        employeeBox: `ADVANCE RECEIVED BY ${employeeName}`,
+        managingRemarks: false,
+      };
+    }
 
     case "overtime": {
       // What people are paid is on the sheet only for those who may see it.

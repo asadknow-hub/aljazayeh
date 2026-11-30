@@ -10,6 +10,11 @@ import {
   type ApprovalFormView,
   type FormType,
 } from "@/lib/forms/definitions";
+import {
+  deliveryKindLabel,
+  waitsAtReception,
+  type DeliveryView,
+} from "@/lib/deliveries/types";
 import type { NoticeView } from "@/lib/notices/types";
 import type { ReceptionSection } from "@/lib/reception/sections";
 import {
@@ -19,7 +24,10 @@ import {
   staffDocumentLabel,
   type ExpiringDocument,
 } from "@/lib/staff/documents";
-import type { VacationRequestView } from "@/lib/vacation/types";
+import {
+  awaitsReturn,
+  type VacationRequestView,
+} from "@/lib/vacation/types";
 import type { VisitorLogView } from "@/lib/visitors/types";
 
 type TodayPanelProps = {
@@ -35,6 +43,8 @@ type TodayPanelProps = {
   notices: NoticeView[];
   /** Staff papers that have run out or are about to. */
   expiringDocuments: ExpiringDocument[];
+  /** What has come in and gone out, newest first. */
+  deliveries: DeliveryView[];
   /** Go to a section; for attendance, on a given day. */
   onOpen: (section: ReceptionSection, date?: string) => void;
 };
@@ -99,6 +109,7 @@ export function TodayPanel({
   gaps,
   notices,
   expiringDocuments,
+  deliveries,
   onOpen,
 }: TodayPanelProps) {
   // Attendance today.
@@ -118,11 +129,14 @@ export function TodayPanel({
   // Leave around today.
   const approved = vacations.filter((item) => item.status === "approved");
   const away = approved.filter(
-    (item) => item.startDate <= today && item.endDate >= today,
+    (item) =>
+      item.startDate <= today && item.endDate >= today && !item.returnedOn,
   );
   const back = approved.filter(
     (item) => item.returnDate > today && item.returnDate <= addDays(today, 3),
   );
+  // Their leave has ended and nobody has said when they were back.
+  const dueBack = vacations.filter((item) => awaitsReturn(item, today));
   const leaving = vacations.filter(
     (item) =>
       item.status !== "rejected" &&
@@ -136,6 +150,7 @@ export function TodayPanel({
   );
   const calls = todays.filter((item) => item.kind === "call").length;
   const toHandOver = notices.filter((item) => item.status === "ready");
+  const uncollected = deliveries.filter(waitsAtReception);
   const waitingInquiries = visitors.filter(
     (item) =>
       item.inquiry?.open && item.inquiry.state.includes("not taken yet"),
@@ -336,10 +351,26 @@ export function TodayPanel({
         </Block>
 
         <Block title="Leave">
-          {away.length + back.length + leaving.length === 0 ? (
+          {away.length + back.length + leaving.length + dueBack.length ===
+          0 ? (
             <p>Nobody is away, back soon or leaving in the next week.</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
+              {dueBack.map((item) => (
+                <li key={`due-${item.id}`}>
+                  <span className="font-medium text-slate-900">
+                    {item.staffName}
+                  </span>{" "}
+                  was due back {formatFriendlyDate(item.returnDate)}:{" "}
+                  <button
+                    type="button"
+                    className={linkButton}
+                    onClick={() => onOpen("vacation")}
+                  >
+                    confirm the day they returned
+                  </button>
+                </li>
+              ))}
               {away.map((item) => (
                 <li key={`away-${item.id}`}>
                   <span className="font-medium text-slate-900">
@@ -446,14 +477,40 @@ export function TodayPanel({
         </Block>
 
         <Block title="Left undone">
-          {gaps.length + waitingInquiries.length + toHandOver.length === 0 ? (
+          {gaps.length +
+            waitingInquiries.length +
+            toHandOver.length +
+            uncollected.length ===
+          0 ? (
             <p>
               Nothing: the month is marked up to yesterday, every inquiry
-              Reception sent has been picked up and no notice is waiting to
-              be handed over.
+              Reception sent has been picked up, and no notice or parcel is
+              waiting to be handed over.
             </p>
           ) : (
             <div className="flex flex-col gap-3">
+              {uncollected.length > 0 ? (
+                <div>
+                  <p className="font-medium text-slate-900">
+                    Received and waiting at Reception to be collected
+                  </p>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {uncollected.slice(0, 6).map((item) => (
+                      <li key={item.id}>
+                        {deliveryKindLabel(item.kind)}: {item.description}
+                        {item.staffName ? ` · for ${item.staffName}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    className={`${linkButton} mt-1`}
+                    onClick={() => onOpen("deliveries")}
+                  >
+                    Open the register
+                  </button>
+                </div>
+              ) : null}
               {toHandOver.length > 0 ? (
                 <div>
                   <p className="font-medium text-slate-900">

@@ -10,7 +10,10 @@ import {
   isStaffDetailSection,
   type StaffDetailSection,
 } from "@/lib/staff/types";
-import { listStaffVacationRequestsForUser } from "@/lib/vacation/queries";
+import {
+  getLeaveBalanceForUser,
+  listStaffVacationRequestsForUser,
+} from "@/lib/vacation/queries";
 
 export const instant = false;
 
@@ -37,6 +40,11 @@ export default async function StaffDetailPage({
     org.code,
     staffId,
   );
+  const leaveBalance = await getLeaveBalanceForUser(
+    session.userId,
+    org.code,
+    staffId,
+  );
   const notices = await listStaffNoticesForUser(
     session.userId,
     org.code,
@@ -55,6 +63,7 @@ export default async function StaffDetailPage({
       initialVacations={vacations}
       notices={notices}
       documents={documents}
+      leaveBalance={leaveBalance}
       today={appDateValue()}
       initialSection={initialSection}
       viewer={{

@@ -41,6 +41,8 @@ export type StaffMonthRow = {
   fines: number;
   /** Approved medical bills, in AED: the employee's own share. */
   medicalShare: number;
+  /** Salary advances approved in the month, in AED. */
+  advances: number;
 };
 
 export type StaffMonthReport = {
@@ -60,7 +62,7 @@ const employeeShare = (total: number) =>
 
 /**
  * The month for every employee on one sheet: attendance, leave, overtime,
- * fines and medical. It is what the salaries are worked out from, so only
+ * fines, medical and salary advances. It is what the salaries are worked out from, so only
  * approved forms count.
  */
 export async function getStaffMonthReportForUser(
@@ -98,13 +100,14 @@ export async function getStaffMonthReportForUser(
             "overtime",
             "fine_notice",
             "medical_claim",
+            "salary_advance",
           ]),
         ),
       );
     // A form belongs to the month of the day it is about.
     const ofMonth = forms.filter(
       (form) =>
-        (form.formType === "fine_notice"
+        (form.formType === "fine_notice" || form.formType === "salary_advance"
           ? appDateValue(form.createdAt)
           : (form.fields.date ?? "")
         ).slice(0, 7) === month,
@@ -114,6 +117,7 @@ export async function getStaffMonthReportForUser(
     const overtime = new Map<string, { hours: number; amount: number }>();
     const fines = new Map<string, number>();
     const medical = new Map<string, number>();
+    const advances = new Map<string, number>();
     for (const form of approved) {
       if (form.formType === "overtime") {
         for (const line of form.lines) {
@@ -126,7 +130,12 @@ export async function getStaffMonthReportForUser(
           overtime.set(line.staffId ?? "", sum);
         }
       } else if (form.staffId) {
-        const sums = form.formType === "fine_notice" ? fines : medical;
+        const sums =
+          form.formType === "fine_notice"
+            ? fines
+            : form.formType === "salary_advance"
+              ? advances
+              : medical;
         sums.set(
           form.staffId,
           (sums.get(form.staffId) ?? 0) + (Number(form.amount) || 0),
@@ -184,6 +193,7 @@ export async function getStaffMonthReportForUser(
           : null,
         fines: round2(fines.get(person.staffId) ?? 0),
         medicalShare: employeeShare(medical.get(person.staffId) ?? 0),
+        advances: round2(advances.get(person.staffId) ?? 0),
       })),
     };
   });

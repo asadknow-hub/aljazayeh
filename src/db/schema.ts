@@ -203,6 +203,8 @@ export const organizationSettings = pgTable("organization_settings", {
   addressArabic: text("address_arabic").notNull().default(""),
   poBox: text("po_box").notNull().default(""),
   trn: text("trn").notNull().default(""),
+  /** Days of annual leave a year of service earns. */
+  annualLeaveDays: integer("annual_leave_days").notNull().default(30),
   /** The working day: when it starts, and how late still counts as on time. */
   workStartsAt: text("work_starts_at").notNull().default("08:00"),
   lateAfterMinutes: integer("late_after_minutes").notNull().default(10),
@@ -271,6 +273,18 @@ export const staffMembers = pgTable(
       .default("0"),
     salaryCurrency: text("salary_currency").notNull().default("AED"),
     payFrequency: text("pay_frequency").notNull().default("monthly"),
+    /**
+     * Annual leave the person had in hand on `leaveOpeningDate`, from before
+     * the system kept count. Leave is earned from that day; without it, from
+     * the joining date with nothing in hand.
+     */
+    leaveOpeningBalance: numeric("leave_opening_balance", {
+      precision: 6,
+      scale: 1,
+    })
+      .notNull()
+      .default("0"),
+    leaveOpeningDate: date("leave_opening_date", { mode: "string" }),
     lastSalaryPaidOn: text("last_salary_paid_on").notNull().default(""),
     salaryNotes: text("salary_notes").notNull().default(""),
     contractTitle: text("contract_title").notNull().default(""),
@@ -604,6 +618,10 @@ export const vacationRequests = pgTable(
     leaveType: text("leave_type").notNull(),
     reason: text("reason").notNull().default(""),
     status: text("status").notNull().default("pending"),
+    /** The day the person was actually back on duty, once Reception has
+     *  confirmed it. */
+    returnedOn: date("returned_on", { mode: "string" }),
+    returnNote: text("return_note").notNull().default(""),
     requestedByUserId: uuid("requested_by_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -760,6 +778,49 @@ export const companyHolidays = pgTable(
     ),
     ...orgMemberRecords("company_holidays"),
     allowDelete("company_holidays_member_delete", isOrgMember()),
+  ],
+);
+
+/**
+ * Reception's register of what comes in and goes out: parcels, documents,
+ * cheques, samples. Something received waits at Reception until whoever it
+ * is for collects it.
+ */
+export const deliveryLogs = pgTable(
+  "delivery_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** "in" for something received, "out" for something sent. */
+    direction: text("direction").notNull(),
+    /** parcel, document, cheque, sample or other. */
+    kind: text("kind").notNull(),
+    description: text("description").notNull(),
+    /** Who it came from, or who it went to. */
+    party: text("party").notNull().default(""),
+    /** The courier, or how it travelled. */
+    carrier: text("carrier").notNull().default(""),
+    trackingNo: text("tracking_no").notNull().default(""),
+    /** Who it is for (received), or who sent it (sent). */
+    staffName: text("staff_name").notNull().default(""),
+    loggedAt: timestamp("logged_at", { withTimezone: true }).notNull(),
+    /** Who took a received item from Reception, and when. */
+    collectedBy: text("collected_by").notNull().default(""),
+    collectedAt: timestamp("collected_at", { withTimezone: true }),
+    loggedByUserId: uuid("logged_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    ...timestamps,
+  },
+  (table) => [
+    index("delivery_logs_org_logged_idx").on(
+      table.organizationId,
+      table.loggedAt,
+    ),
+    ...orgMemberRecords("delivery_logs"),
+    allowDelete("delivery_logs_member_delete", isOrgMember()),
   ],
 );
 

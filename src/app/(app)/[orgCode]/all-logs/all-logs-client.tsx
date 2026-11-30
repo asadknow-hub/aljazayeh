@@ -64,7 +64,8 @@ export function AllLogsClient({ org, initialLogs }: AllLogsClientProps) {
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             What was done in {org.name}, by whom and when: staff records,
-            attendance corrections, leave, visitors and forms.
+            attendance corrections, leave, visitors, courier and documents,
+            forms and notices.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

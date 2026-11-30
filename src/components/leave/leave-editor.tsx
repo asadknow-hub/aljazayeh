@@ -16,7 +16,9 @@ import {
   durationInYearsAndMonths,
   isIsoDate,
 } from "@/lib/datetime/calendar";
+import { formatFormDate } from "@/lib/datetime/format";
 import { createVacationRequestAction } from "@/lib/vacation/actions";
+import { leaveBalanceOn } from "@/lib/vacation/balance";
 import {
   LEAVE_TYPES,
   vacationDayCountLabel,
@@ -49,11 +51,12 @@ function previewOf(
     isIsoDate(request.startDate) &&
     isIsoDate(request.endDate) &&
     request.endDate >= request.startDate;
-  const lastLeaveEnd = isIsoDate(request.startDate)
-    ? employee?.approvedLeaveEnds
-        .filter((end) => end < request.startDate)
-        .sort()
-        .at(-1)
+  // The day they were last back from leave before this one starts.
+  const lastBackOn = isIsoDate(request.startDate)
+    ? employee?.previousLeaves
+        .filter((leave) => leave.endDate < request.startDate)
+        .sort((a, b) => a.endDate.localeCompare(b.endDate))
+        .at(-1)?.backOn
     : undefined;
 
   return {
@@ -69,6 +72,9 @@ function previewOf(
     reason: request.reason,
     status: "pending",
     createdAt: now,
+    returnedOn: null,
+    daysLate: 0,
+    daysTaken: 0,
     company: context.company,
     employee: {
       designation: employee?.designation ?? "",
@@ -81,7 +87,7 @@ function previewOf(
         employee?.joinedOn && isIsoDate(request.startDate)
           ? durationInYearsAndMonths(employee.joinedOn, request.startDate)
           : "",
-      previousReturn: lastLeaveEnd ? addDays(lastLeaveEnd, 1) : "",
+      previousReturn: lastBackOn ?? "",
     },
     jobHandledBy: request.jobHandledBy,
     leaveAvailableDays: /^\d+$/.test(request.leaveAvailableDays.trim())
@@ -111,13 +117,32 @@ export function LeaveEditor({
   usePageTitle("New Leave Request");
   const router = useRouter();
   const { showToast } = useToast();
-  const [request, setRequest] = useState(emptyRequest);
+  const [typed, setRequest] = useState(emptyRequest);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // "Leave available" is worked out until someone types their own figure.
+  const [typedAvailable, setTypedAvailable] = useState(false);
+  const employee = context.employees.find((item) => item.id === typed.staffId);
+  const inHand =
+    employee && isIsoDate(typed.startDate)
+      ? leaveBalanceOn(employee.leaveAccount, typed.startDate)
+      : null;
+  const request: VacationRequestInput = {
+    ...typed,
+    leaveAvailableDays:
+      typedAvailable || !inHand
+        ? typed.leaveAvailableDays
+        : String(Math.max(0, Math.floor(inHand.balance))),
+  };
 
   const set = (patch: Partial<VacationRequestInput>) =>
     setRequest((current) => ({ ...current, ...patch }));
   const preview = previewOf(context, request, now);
+  const short =
+    inHand && request.leaveType === "annual" && preview.dayCount > 0
+      ? Math.round((preview.dayCount - inHand.balance) * 10) / 10
+      : 0;
   const approver = firstApprover(context.signoffs.steps);
 
   async function onSubmit(event: FormEvent) {
@@ -252,12 +277,29 @@ export function LeaveEditor({
               <input
                 inputMode="numeric"
                 value={request.leaveAvailableDays}
-                onChange={(event) =>
-                  set({ leaveAvailableDays: event.target.value })
-                }
+                onChange={(event) => {
+                  setTypedAvailable(true);
+                  set({ leaveAvailableDays: event.target.value });
+                }}
                 className="field w-full"
               />
             </label>
+            <p className="col-span-2 -mt-1.5 text-xs text-slate-600">
+              {!employee
+                ? "Worked out from the staff record once an employee and the dates are chosen."
+                : !employee.leaveAccount.from
+                  ? "It cannot be worked out: this person has no joining date on their staff record."
+                  : !inHand
+                    ? "Worked out once the first day of leave is chosen."
+                    : `Annual leave in hand on the first day: ${inHand.balance} days (${inHand.earned} earned since ${formatFormDate(employee.leaveAccount.from)}${employee.leaveAccount.opening ? `, ${employee.leaveAccount.opening} brought forward` : ""}, ${inHand.taken} taken).`}
+              {short > 0 ? (
+                <span className="font-semibold text-red-700">
+                  {" "}
+                  This leave is {short} {short === 1 ? "day" : "days"} more
+                  than is in hand.
+                </span>
+              ) : null}
+            </p>
             <label className="col-span-2 flex flex-col gap-1.5">
               <span className="field-label">Comments</span>
               <input

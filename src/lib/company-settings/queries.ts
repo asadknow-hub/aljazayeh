@@ -63,6 +63,7 @@ export async function getCompanySettingsForUser(
       attendanceSheetNotes: settings?.attendanceSheetNotes ?? "",
       workStartsAt: settings?.workStartsAt ?? "08:00",
       lateAfterMinutes: String(settings?.lateAfterMinutes ?? 10),
+      annualLeaveDays: String(settings?.annualLeaveDays ?? 30),
       address: settings?.address ?? "",
       addressArabic: settings?.addressArabic ?? "",
       poBox: settings?.poBox ?? "",
@@ -125,6 +126,7 @@ export async function saveCompanySettingsForUser(
     const stored = {
       ...settings,
       lateAfterMinutes: Number(settings.lateAfterMinutes),
+      annualLeaveDays: Number(settings.annualLeaveDays),
     };
     const [saved] = await tx
       .insert(organizationSettings)

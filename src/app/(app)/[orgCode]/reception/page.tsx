@@ -6,6 +6,7 @@ import {
   getAttendanceGapsForUser,
 } from "@/lib/attendance/queries";
 import { appDateValue } from "@/lib/datetime/format";
+import { listDeliveriesForUser } from "@/lib/deliveries/queries";
 import { formTypesRaisedIn } from "@/lib/forms/definitions";
 import { listApprovalFormsForUser } from "@/lib/forms/queries";
 import { listNoticesForUser } from "@/lib/notices/queries";
@@ -19,7 +20,10 @@ import {
   type ReceptionSection,
 } from "@/lib/reception/sections";
 import { listStaffOptionsForUser } from "@/lib/staff/queries";
-import { listOrgVacationRequestsForUser } from "@/lib/vacation/queries";
+import {
+  listLeaveBalancesForUser,
+  listOrgVacationRequestsForUser,
+} from "@/lib/vacation/queries";
 import { listVisitorLogsForUser } from "@/lib/visitors/queries";
 
 export const instant = false;
@@ -47,6 +51,8 @@ export default async function ReceptionPage({
     notices,
     contacts,
     expiring,
+    balances,
+    deliveries,
     ...formLists
   ] = await Promise.all([
       listStaffOptionsForUser(session.userId, org.code),
@@ -57,6 +63,8 @@ export default async function ReceptionPage({
       listNoticesForUser(session.userId, org.code),
       listStaffContactsForUser(session.userId, org.code),
       listExpiringDocumentsForUser(session.userId, org.code),
+      listLeaveBalancesForUser(session.userId, org.code),
+      listDeliveriesForUser(session.userId, org.code),
       ...formTypes.map((type) =>
         listApprovalFormsForUser(session.userId, org.code, type),
       ),
@@ -83,6 +91,8 @@ export default async function ReceptionPage({
       canIssueNotice={can.issueNotice(org.access)}
       contacts={contacts}
       expiringDocuments={expiring}
+      leaveBalances={balances}
+      deliveries={deliveries}
       today={today}
       initialSection={initialSection}
     />

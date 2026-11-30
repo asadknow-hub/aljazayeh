@@ -46,6 +46,16 @@ export function normalizeCompanySettingsInput(
   assertUrl("Instagram page", instagramUrl);
   assertUrl("Facebook page", facebookUrl);
 
+  const annualLeaveDays = Number(clean(input.annualLeaveDays ?? "") || "30");
+  if (
+    !Number.isInteger(annualLeaveDays) ||
+    annualLeaveDays < 0 ||
+    annualLeaveDays > 90
+  ) {
+    throw new UserError(
+      "The days of annual leave a year are a whole number up to 90.",
+    );
+  }
   const workStartsAt = clean(input.workStartsAt ?? "") || "08:00";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(workStartsAt)) {
     throw new UserError("Enter when the working day starts as hours and minutes.");
@@ -80,6 +90,7 @@ export function normalizeCompanySettingsInput(
       .join("\n"),
     workStartsAt,
     lateAfterMinutes: String(lateAfterMinutes),
+    annualLeaveDays: String(annualLeaveDays),
     address: clean(input.address ?? ""),
     addressArabic: clean(input.addressArabic ?? ""),
     poBox: clean(input.poBox ?? ""),

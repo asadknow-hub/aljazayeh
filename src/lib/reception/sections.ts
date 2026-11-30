@@ -9,6 +9,7 @@ export type ReceptionSection =
   | "attendance"
   | "vacation"
   | "visitors"
+  | "deliveries"
   | "notices"
   | "phones"
   | FormType;
@@ -22,6 +23,7 @@ export const RECEPTION_SECTIONS: { key: ReceptionSection; label: string }[] = [
   { key: "attendance", label: "Attendance" },
   { key: "vacation", label: "Vacation" },
   { key: "visitors", label: "Visitors" },
+  { key: "deliveries", label: "Courier & documents" },
   ...formTypesRaisedIn("reception").map((type) => ({
     key: type,
     label: FORM_DEFINITIONS[type].listLabel,

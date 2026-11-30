@@ -14,7 +14,7 @@ const days = (value: number) => (value ? String(value) : "");
  * landscape). What is on screen is what prints.
  */
 export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
-  const columns = report.showsPay ? 13 : 12;
+  const columns = report.showsPay ? 14 : 13;
   const sum = (rows: StaffMonthRow[], key: keyof StaffMonthRow) =>
     rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
 
@@ -56,6 +56,7 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
             <th className={`${head} w-[10%]`}>
               MEDICAL, EMPLOYEE&apos;S 30% (AED)
             </th>
+            <th className={`${head} w-[8%]`}>SALARY ADVANCES (AED)</th>
           </tr>
         </thead>
         {ATTENDANCE_GROUPS.map((group) => {
@@ -90,6 +91,7 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
                   ) : null}
                   <td className={num}>{money(row.fines)}</td>
                   <td className={num}>{money(row.medicalShare)}</td>
+                  <td className={num}>{money(row.advances)}</td>
                 </tr>
               ))}
               <tr className="font-semibold">
@@ -110,6 +112,7 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
                 ) : null}
                 <td className={num}>{money(sum(rows, "fines"))}</td>
                 <td className={num}>{money(sum(rows, "medicalShare"))}</td>
+                <td className={num}>{money(sum(rows, "advances"))}</td>
               </tr>
             </tbody>
           );
@@ -127,12 +130,13 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
       <p className="mt-2 text-[10px] leading-snug">
         Present days include OFF, MD and public holidays, as on the attendance
         sheet. Late days are counted on the days a time of coming in was noted.
-        Overtime, fines and medical count once they are approved
+        Overtime, fines, medical and salary advances count once they are
+        approved
         {report.awaitingApproval > 0
           ? `; ${report.awaitingApproval} ${report.awaitingApproval === 1 ? "form" : "forms"} of this month ${report.awaitingApproval === 1 ? "is" : "are"} still being signed and not counted yet`
           : ""}
         . Overtime belongs to the day it was worked, a medical bill to its date,
-        a fine to the day the notice was raised.
+        a fine or a salary advance to the day it was raised.
       </p>
     </div>
   );

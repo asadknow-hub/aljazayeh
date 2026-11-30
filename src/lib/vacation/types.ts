@@ -1,4 +1,5 @@
 import { appDateValue } from "@/lib/datetime/format";
+import type { LeaveAccount } from "@/lib/vacation/balance";
 import type { SignoffState } from "@/lib/signoffs/chains";
 
 export const LEAVE_TYPES = [
@@ -40,6 +41,37 @@ export type VacationRequestView = {
   reason: string;
   status: VacationStatus;
   createdAt: string;
+  /** The day they were actually back, once Reception has confirmed it. */
+  returnedOn: string | null;
+  /** Days they came back after the day they were due; 0 if on time. */
+  daysLate: number;
+  /** Days of the leave actually taken: fewer if they came back early. */
+  daysTaken: number;
+};
+
+/** Approved leave that has ended without its return being confirmed. */
+export function awaitsReturn(
+  item: Pick<VacationRequestView, "status" | "returnDate" | "returnedOn">,
+  today: string,
+): boolean {
+  return (
+    item.status === "approved" && !item.returnedOn && item.returnDate <= today
+  );
+}
+
+/** One employee's annual leave: what they have earned, taken and have left. */
+export type LeaveBalanceRow = {
+  staffId: string;
+  fullName: string;
+  employeeCode: string;
+  joinedOn: string;
+  /** The day the count starts; empty if it cannot be worked out. */
+  from: string;
+  opening: number;
+  earned: number;
+  taken: number;
+  /** Null when neither a joining date nor a balance brought forward is known. */
+  balance: number | null;
 };
 
 /** Everything printed on the Leave Request Application form. */
@@ -112,7 +144,9 @@ export type LeaveDraftContext = {
     homeCountryContact: string;
     passportNumber: string;
     joinedOn: string;
-    /** Last days of their approved leave so far. */
-    approvedLeaveEnds: string[];
+    /** Their approved leave so far: its last day and the day they were back. */
+    previousLeaves: { endDate: string; backOn: string }[];
+    /** What their annual leave balance is worked out from. */
+    leaveAccount: LeaveAccount;
   }[];
 };

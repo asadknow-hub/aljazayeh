@@ -214,8 +214,9 @@ someone else is put in that position: forms wait for the holder's signature.
 
 ### 6.4 Reception
 
-Sidebar sections: **Today**, Attendance, Vacation, Visitors, the forms Reception raises
-(Fine notices, Medical amounts, Overtime), and Notices & warnings.
+Sidebar sections: **Today**, Attendance, Vacation, Visitors, Courier & documents, the forms
+Reception raises (Fine notices, Medical amounts, Overtime, Salary advances), Notices &
+warnings and the Phone list.
 
 **Today** is what Reception opens on, the day at a glance: how many are marked and who is not
 in or came late (not marked yet, absent, half day, late, on leave); who is away, back within
@@ -223,7 +224,9 @@ three days, or going on leave within a week; visitors and calls today; staff pap
 running out; the leave requests and forms Reception raised
 that are still being signed or were rejected in the last two weeks; and what has been left
 undone: earlier days of the month on which somebody has no mark (each opens Attendance on that
-day) and inquiries Reception sent that nobody has taken yet.
+day), inquiries Reception sent that nobody has taken yet, things received that still wait at
+Reception to be collected, and signed notices not yet handed over. Someone whose leave has
+ended is listed under Leave until Reception confirms the day they returned.
 
 **Phone list** gives Reception everyone's telephone and email, searched by name, ID or
 profession. Reception cannot open Staff; numbers are changed on the staff record.
@@ -251,9 +254,10 @@ printed under the sheet are set in Company Settings → Printed forms.
 
 The **monthly staff report** (`/{code}/reception/report`) puts the month for every employee on
 one sheet: present, absent, half and leave days, days not marked, late days, overtime hours,
-fines and the employee's 30% of medical bills. It is what the salaries are worked out from, so only
-approved forms count, each in the month it is about (overtime by the day worked, a medical
-bill by its date, a fine by the day the notice was raised); forms still being signed are
+fines, the employee's 30% of medical bills and salary advances. It is what the salaries are
+worked out from, so only approved forms count, each in the month it is about (overtime by the
+day worked, a medical bill by its date, a fine or a salary advance by the day it was raised);
+forms still being signed are
 counted in a note under the sheet. The overtime amount is a column only for those who may see
 pay (`can.seeOvertimePay`). Code: `src/lib/reception/report.ts`.
 
@@ -270,6 +274,15 @@ in that department, under My Tasks, until one of them takes it. The register ent
 far the inquiry has got ("Step 2 · Quotation · with Rameez"), so Reception can answer the
 customer; it stays on the register and cannot be removed. A visit that turns out to be an
 inquiry starts one when its purpose is corrected.
+
+**Courier & documents** is the register of what comes in and goes out at the front desk:
+parcels, documents, cheques and samples (table `delivery_logs`, code `src/lib/deliveries`).
+An entry says whether it was received or sent out, what it is, from or to whom, the courier
+and tracking or cheque number, and who it is for (or who sent it). Something **received
+waits at Reception** until it is handed over: "Hand over" records who took it and when, once.
+What still waits is the first view of the register and is listed on Today. Entries are
+corrected or removed like visitors, every step is in All Logs, and the **monthly register**
+(`/{code}/reception/deliveries`) prints on A4 landscape.
 
 ### 6.5 Leave requests, signatures and My Tasks
 
@@ -293,6 +306,22 @@ Built from the company's paper "Leave Request Application".
 - When the last box is signed the leave is approved and shows as VACATION on the attendance sheet.
 - Workers have no login; the "Signature of Employee" box is signed on the printed form.
 
+**Leave in hand.** Annual leave is earned day by day at the company's yearly entitlement
+(Company Settings → Working day and leave; 30 days to begin with), from the joining date.
+For leave a person already had before the system kept count, a **balance brought forward**
+is entered once on their staff record (Vacation tab): the days, and the day they were counted
+on; leave is then earned from that day. Approved annual leave is taken off in calendar days;
+other kinds of leave are not. The balance is shown on the staff record, for everyone under
+Reception → Vacation → Balances, and on a new leave request, where "Leave available" is
+filled in from it and a request for more than is in hand is pointed out (it can still be
+sent: the signers decide). The arithmetic is in `src/lib/vacation/balance.ts`.
+
+**Back from leave.** When an approved leave has ended, Reception is asked for the day the
+person was back on duty (Today, and the top of Vacation). On time closes it; **late** is
+flagged with the number of days on the list and in All Logs; **early** gives the unused days
+back to the balance and ends the VACATION marks on the attendance sheet from that day.
+The next leave form's "last return" is the day they actually came back.
+
 **Signatures and PIN** — each person saves their signature once under Account → Signature (drawn
 on screen or uploaded) and chooses a 4–6 digit PIN. Five wrong PINs lock it until a new one is
 set. A signed form keeps the signature as it was at signing.
@@ -304,7 +333,7 @@ to the system means adding its chain there.
 
 ### 6.5a Signed internal forms
 
-Six more of the company's paper forms use the same sign-off mechanism as leave requests:
+Seven more of the company's forms use the same sign-off mechanism as leave requests:
 
 | Form | Raised in | Signed by, in order |
 | --- | --- | --- |
@@ -314,6 +343,7 @@ Six more of the company's paper forms use the same sign-off mechanism as leave r
 | Material Request Approval Form | Engineering workspace | Foreman, Purchaser, Accounts, every owner |
 | Verbal Work Approval Form (adds 5% VAT) | Admin workspace | Foreman, Purchaser, Accounts, Managing Partner, Managing Director |
 | Over Time Payment Details (one sheet per day) | Reception | Prepared By, every owner, Accountant (clears it for payout) |
+| Salary Advance Request | Reception | Prepared By, Accounts (verifies), every owner |
 
 Each is raised and followed on the same kind of screen as a leave request: fields on the left,
 the form filling in on the right, **Send for Approval** (`/{code}/forms/new/{type}`), then the
@@ -331,6 +361,12 @@ salary does not change a sheet already filed. Someone with no salary on record i
 out on the sheet instead of being paid nothing. What people are paid gives away their
 salary, so those columns and the total are shown only to Accounts and to whoever keeps the
 staff records (`can.seeOvertimePay`); Reception sees names and hours.
+
+A **salary advance** asks for the amount, the number of months of salary it is taken back
+over (1 to 24), when it is needed and why; the paper shows what comes off each month's
+salary and has a box for the employee to sign on receiving it. Approved advances are a
+column of the monthly staff report. The system does not yet keep the repayments: Accounts
+deducts them when salaries are prepared.
 
 A form is **defined, not programmed**: what it asks is in
 [`src/lib/forms/definitions.ts`](src/lib/forms/definitions.ts), what it prints in
@@ -364,7 +400,8 @@ signatures use the shared sign-off mechanism with signers named on the document 
 The company's activity log, newest first, for those who run the company: what was done, about
 whom, and by whom. It keeps staff records (created, activated, logins), leave (requested,
 approved, rejected), the signed forms (raised, each signature, rejected), notices and warnings
-(issued, signed, rejected, withdrawn, delivered), visitors (logged, corrected, removed) and
+(issued, signed, rejected, withdrawn, delivered), visitors (logged, corrected, removed),
+courier and documents (received, sent, collected, corrected, removed), returns from leave and
 attendance. For attendance the sheet itself is the record of each day;
 the log keeps what the sheet cannot: a mark that was changed or removed, with what it was
 before, and a day that was filled in after the day itself (one line per day). The log is
@@ -671,7 +708,7 @@ sessions when a password changes (sessions currently last 12 hours).
 | Identity | `users`, `user_login_events`, `user_salary`, `user_contracts`, `user_preferences` |
 | Company | `organizations`, `organization_settings` |
 | Staff and access | `staff_members` (login link, administrator flag), `staff_department_assignments` |
-| Reception / leave | `attendance_records`, `visitor_logs`, `vacation_requests` |
+| Reception / leave | `attendance_records`, `company_holidays`, `visitor_logs`, `delivery_logs`, `vacation_requests` (with the confirmed return), leave balance brought forward on `staff_members` |
 | Organisation chart | `org_positions` (owners and department positions, who holds each), `organization_settings.closed_departments` |
 | Sign-offs | `document_signoffs` (append-only; each row keeps whose box it was and its heading) |
 | Signed forms | `approval_forms`, `document_counters` (running numbers) |

@@ -75,6 +75,11 @@ export const DOCUMENT_CHAINS = {
     OWNERS_APPROVE,
     { signer: "accountant", label: "Cleared by Accountant" },
   ],
+  salary_advance: [
+    { signer: "preparer", label: "Prepared By" },
+    { signer: "accountant", label: "Verified by Accounts" },
+    OWNERS_APPROVE,
+  ],
 } as const satisfies Record<string, readonly ChainStep[]>;
 
 export type DocumentType = keyof typeof DOCUMENT_CHAINS;

@@ -6,6 +6,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { usePageTitle } from "@/components/providers/page-title-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { StaffDocumentsSection } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-documents-section";
+import { StaffLeaveBalance } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-leave-balance";
 import { StaffLoginSection } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-login-section";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
@@ -42,6 +43,7 @@ import {
 } from "@/lib/vacation/types";
 import { noticeTitle, type NoticeView } from "@/lib/notices/types";
 import type { StaffDocument } from "@/lib/staff/documents";
+import type { LeaveBalanceRow } from "@/lib/vacation/types";
 import { unwrap } from "@/lib/actions/result";
 
 const SECTION_LABELS: Record<StaffDetailSection, string> = {
@@ -63,6 +65,8 @@ type StaffDetailClientProps = {
   notices: NoticeView[];
   /** Their papers that run out, one line for every kind. */
   documents: StaffDocument[];
+  /** Their annual leave: earned, taken and in hand. */
+  leaveBalance: LeaveBalanceRow | null;
   /** Today's date in Dubai. */
   today: string;
   initialSection: StaffDetailSection;
@@ -77,6 +81,7 @@ export function StaffDetailClient({
   initialVacations: vacations,
   notices,
   documents,
+  leaveBalance,
   today,
   initialSection,
   viewer,
@@ -713,8 +718,15 @@ export function StaffDetailClient({
             {section === "vacation" ? (
               <SectionShell
                 title="Vacation"
-                description="Vacation log for this staff member. Requests are started from Reception."
+                description="Annual leave in hand, and the leave this person has had. Requests are started from Reception."
               >
+                {leaveBalance ? (
+                  <StaffLeaveBalance
+                    orgCode={org.code}
+                    initialBalance={leaveBalance}
+                    today={today}
+                  />
+                ) : null}
                 <div className="mb-4 flex flex-wrap gap-2">
                   <button
                     type="button"
