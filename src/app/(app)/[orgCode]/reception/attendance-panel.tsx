@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import { unwrap } from "@/lib/actions/result";
+import { HolidaysDialog } from "@/app/(app)/[orgCode]/reception/holidays-dialog";
 import {
   getAttendanceDayAction,
   markAttendanceAction,
+  setAttendanceTimesAction,
 } from "@/lib/attendance/actions";
 import {
   ATTENDANCE_GROUPS,
   ATTENDANCE_STATUSES,
+  WORKED_STATUSES,
   type AttendanceDay,
   type AttendanceDayRow,
   type AttendanceMark,
@@ -37,6 +40,7 @@ type AttendancePanelProps = {
 const DERIVED_LABEL = {
   vacation: "On approved vacation",
   not_joined: "Not joined yet",
+  holiday: "Public holiday",
 } as const;
 
 /** Reception marks who is in, day by day. */
@@ -48,6 +52,7 @@ export function AttendancePanel({
   const [day, setDay] = useServerState(initialDay);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [holidaysOpen, setHolidaysOpen] = useState(false);
 
   async function run(work: () => Promise<AttendanceDay>) {
     if (pending) return;
@@ -68,6 +73,14 @@ export function AttendancePanel({
   const mark = (marks: AttendanceMark[]) =>
     run(() => unwrap(markAttendanceAction(orgCode, day.date, marks)));
 
+  const setTimes = (
+    staffId: string,
+    times: { timeIn: string; timeOut: string },
+  ) =>
+    run(() =>
+      unwrap(setAttendanceTimesAction(orgCode, day.date, staffId, times)),
+    );
+
   // People who still need a mark today.
   const unmarked = day.rows.filter((row) => !row.status && !row.derived);
   const fillStatus: AttendanceStatus = day.weeklyOff ? "off" : "present";
@@ -85,6 +98,7 @@ export function AttendancePanel({
           <p className="mt-1 text-sm text-slate-600">
             {formatFriendlyDate(day.date)}
             {day.weeklyOff ? " · weekly day off" : ""}
+            {day.holiday ? ` · public holiday: ${day.holiday}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -99,6 +113,13 @@ export function AttendancePanel({
             aria-label="Date"
             className="field"
           />
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setHolidaysOpen(true)}
+          >
+            Holidays
+          </button>
           <Link
             href={`/${orgCode}/reception/attendance?month=${day.date.slice(0, 7)}`}
             className="btn btn-secondary"
@@ -169,6 +190,7 @@ export function AttendancePanel({
                   row={row}
                   disabled={pending}
                   onMark={(status) => mark([{ staffId: row.staffId, status }])}
+                  onTimes={(times) => setTimes(row.staffId, times)}
                 />
               ))}
             </ul>
@@ -181,6 +203,18 @@ export function AttendancePanel({
           No staff yet. Add people under Staff first.
         </p>
       ) : null}
+
+      {holidaysOpen ? (
+        <HolidaysDialog
+          orgCode={orgCode}
+          year={day.date.slice(0, 4)}
+          onClose={() => {
+            setHolidaysOpen(false);
+            // The day on screen may have become a holiday, or stopped being one.
+            void changeDate(day.date);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -189,12 +223,19 @@ function AttendanceRow({
   row,
   disabled,
   onMark,
+  onTimes,
 }: {
   row: AttendanceDayRow;
   disabled: boolean;
   onMark: (status: AttendanceStatus | "") => void;
+  onTimes: (times: { timeIn: string; timeOut: string }) => void;
 }) {
   const notJoined = row.derived === "not_joined";
+  const [timing, setTiming] = useState(false);
+  const [timeIn, setTimeIn] = useState(row.timeIn);
+  const [timeOut, setTimeOut] = useState(row.timeOut);
+  // Times are noted for someone who was at work, or not marked yet.
+  const timed = !row.status || WORKED_STATUSES.includes(row.status);
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
@@ -210,6 +251,18 @@ function AttendanceRow({
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {row.timeIn || row.timeOut ? (
+          <p className="mt-0.5 text-xs text-slate-600">
+            {row.timeIn ? `In ${row.timeIn}` : ""}
+            {row.lateMinutes > 0 ? (
+              <span className="font-semibold text-red-700">
+                {" "}
+                · late {row.lateMinutes} min
+              </span>
+            ) : null}
+            {row.timeOut ? `${row.timeIn ? " · " : ""}Out ${row.timeOut}` : ""}
+          </p>
+        ) : null}
       </div>
       {/* On a narrow screen the marks wrap onto a second line. */}
       <div
@@ -239,7 +292,64 @@ function AttendanceRow({
             </button>
           );
         })}
+        {timed && !notJoined ? (
+          <button
+            type="button"
+            title="Note when they came in and left"
+            aria-expanded={timing}
+            aria-label={`Times of ${row.fullName}`}
+            disabled={disabled}
+            onClick={() => {
+              setTimeIn(row.timeIn);
+              setTimeOut(row.timeOut);
+              setTiming((open) => !open);
+            }}
+            className={[
+              "rounded-lg border px-2 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45",
+              row.timeIn || row.timeOut
+                ? "border-slate-700 bg-slate-700 text-white"
+                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100",
+            ].join(" ")}
+          >
+            Time
+          </button>
+        ) : null}
       </div>
+      {timing ? (
+        <div className="flex w-full flex-wrap items-end justify-end gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="field-label">Came in</span>
+            <input
+              type="time"
+              value={timeIn}
+              disabled={disabled}
+              onChange={(event) => setTimeIn(event.target.value)}
+              className="field !py-1"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="field-label">Left</span>
+            <input
+              type="time"
+              value={timeOut}
+              disabled={disabled}
+              onChange={(event) => setTimeOut(event.target.value)}
+              className="field !py-1"
+            />
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={disabled}
+            onClick={() => {
+              onTimes({ timeIn, timeOut });
+              setTiming(false);
+            }}
+          >
+            Save times
+          </button>
+        </div>
+      ) : null}
     </li>
   );
 }

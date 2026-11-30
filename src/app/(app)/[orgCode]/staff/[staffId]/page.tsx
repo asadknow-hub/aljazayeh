@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { StaffDetailClient } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-detail-client";
 import { listStaffNoticesForUser } from "@/lib/notices/queries";
 import { firstParam, loadOrgPage } from "@/lib/org/page";
+import { appDateValue } from "@/lib/datetime/format";
+import { getStaffDocumentsForUser } from "@/lib/staff/document-queries";
 import { getStaffForUser } from "@/lib/staff/queries";
 import {
   isStaffDetailSection,
@@ -30,6 +32,11 @@ export default async function StaffDetailPage({
     org.code,
     staffId,
   );
+  const documents = await getStaffDocumentsForUser(
+    session.userId,
+    org.code,
+    staffId,
+  );
   const notices = await listStaffNoticesForUser(
     session.userId,
     org.code,
@@ -47,6 +54,8 @@ export default async function StaffDetailPage({
       initialStaff={staff}
       initialVacations={vacations}
       notices={notices}
+      documents={documents}
+      today={appDateValue()}
       initialSection={initialSection}
       viewer={{
         staffId: org.access.staffId,

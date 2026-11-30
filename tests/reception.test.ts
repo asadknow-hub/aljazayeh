@@ -10,9 +10,20 @@ import { namePositions, PASSWORD, PIN, refused } from "./helpers";
 import { getAdminDatabaseUrl } from "@/db/admin-env";
 import { listStaffActivityLogsForUser } from "@/lib/activity/queries";
 import {
+  addHolidayForUser,
+  getAttendanceDayForUser,
   getAttendanceGapsForUser,
+  getAttendanceSheetForUser,
+  listHolidaysForUser,
   markAttendanceForUser,
+  removeHolidayForUser,
+  setAttendanceTimesForUser,
 } from "@/lib/attendance/queries";
+import {
+  getCompanySettingsForUser,
+  saveCompanySettingsForUser,
+} from "@/lib/company-settings/queries";
+import { addDays } from "@/lib/datetime/calendar";
 import { authenticateUser } from "@/lib/auth/authenticate";
 import { appDateValue } from "@/lib/datetime/format";
 import type { StaffRoleKey } from "@/lib/departments/catalog";
@@ -30,8 +41,16 @@ import { createOrganizationForUser } from "@/lib/org/queries";
 import { getStaffMonthReportForUser } from "@/lib/reception/report";
 import { setApprovalPinForUser } from "@/lib/signoffs/credentials";
 import {
+  getStaffDocumentsForUser,
+  listExpiringDocumentsForUser,
+  listStaffContactsForUser,
+  saveStaffDocumentsForUser,
+} from "@/lib/staff/document-queries";
+import type { StaffDocument } from "@/lib/staff/documents";
+import {
   createStaffForUser,
   createStaffLoginForUser,
+  getStaffForUser,
   listStaffForUser,
   updateStaffSalaryForUser,
 } from "@/lib/staff/queries";
@@ -647,5 +666,287 @@ describe("the month on one sheet", () => {
       await getStaffMonthReportForUser(people.rita.userId, ORG, "May 2025"),
       null,
     );
+  });
+});
+
+describe("staff papers that run out", () => {
+  const today = appDateValue();
+  const papers = (patch: Partial<Record<string, Partial<StaffDocument>>>) =>
+    (
+      [
+        "passport",
+        "visa",
+        "emirates_id",
+        "labour_card",
+        "health_insurance",
+        "driving_licence",
+      ] as const
+    ).map((kind) => ({ kind, number: "", expiresOn: "", ...patch[kind] }));
+
+  test("whoever keeps the staff records enters them; dates are checked", async () => {
+    await refused(
+      saveStaffDocumentsForUser(people.rita.userId, ORG, welderId, papers({})),
+      /permission/,
+    );
+    await refused(
+      saveStaffDocumentsForUser(
+        owner,
+        ORG,
+        welderId,
+        papers({ visa: { expiresOn: "next year" } }),
+      ),
+      /Residence visa: the expiry date is not a valid date/,
+    );
+
+    const saved = await saveStaffDocumentsForUser(
+      owner,
+      ORG,
+      welderId,
+      papers({
+        passport: { number: "a1234567", expiresOn: addDays(today, 400) },
+        visa: { number: "784-1", expiresOn: addDays(today, 20) },
+        emirates_id: { expiresOn: addDays(today, 50) },
+        labour_card: { number: "LC-9", expiresOn: addDays(today, 200) },
+        health_insurance: { expiresOn: addDays(today, -3) },
+      }),
+    );
+    assert.deepEqual(
+      saved.map((item) => [item.kind, item.number, Boolean(item.expiresOn)]),
+      [
+        ["passport", "A1234567", true],
+        ["visa", "784-1", true],
+        ["emirates_id", "", true],
+        ["labour_card", "LC-9", true],
+        ["health_insurance", "", true],
+        ["driving_licence", "", false],
+      ],
+    );
+    // The passport's number is the one on the person's profile.
+    assert.equal(
+      (await getStaffForUser(owner, ORG, welderId))!.passportNumber,
+      "A1234567",
+    );
+  });
+
+  test("what has run out, or will within 60 days, is pointed out, the most pressing first", async () => {
+    const expected = [
+      ["health_insurance", -3],
+      ["visa", 20],
+      ["emirates_id", 50],
+    ];
+    for (const reader of [people.rita.userId, people.abu.userId]) {
+      assert.deepEqual(
+        (await listExpiringDocumentsForUser(reader, ORG)).map((item) => [
+          item.kind,
+          item.daysLeft,
+        ]),
+        expected,
+      );
+    }
+    assert.deepEqual(
+      await listExpiringDocumentsForUser(people.adam.userId, ORG),
+      [],
+    );
+  });
+
+  test("a renewed paper stops being pointed out; a cleared one is forgotten", async () => {
+    const current = await getStaffDocumentsForUser(owner, ORG, welderId);
+    await saveStaffDocumentsForUser(
+      owner,
+      ORG,
+      welderId,
+      current.map((item) =>
+        item.kind === "health_insurance"
+          ? { ...item, expiresOn: addDays(today, 365) }
+          : item.kind === "visa"
+            ? { ...item, number: "", expiresOn: "" }
+            : item,
+      ),
+    );
+    assert.deepEqual(
+      (await listExpiringDocumentsForUser(people.rita.userId, ORG)).map(
+        (item) => item.kind,
+      ),
+      ["emirates_id"],
+    );
+  });
+});
+
+describe("the phone list", () => {
+  test("Reception has everyone's number; the other departments do not get the list", async () => {
+    const contacts = await listStaffContactsForUser(people.rita.userId, ORG);
+    assert.ok(contacts.some((item) => item.fullName === "Khairul Islam"));
+    assert.ok(contacts.every((item) => /^EMP-/.test(item.employeeCode)));
+    assert.deepEqual(
+      await listStaffContactsForUser(people.adam.userId, ORG),
+      [],
+    );
+  });
+});
+
+describe("public holidays", () => {
+  const DAY = "2025-07-10";
+  let holidayId: string;
+
+  test("Reception adds one; a day is a holiday once", async () => {
+    await refused(
+      addHolidayForUser(people.adam.userId, ORG, { date: DAY, name: "Eid" }),
+      /permission/,
+    );
+    await refused(
+      addHolidayForUser(people.rita.userId, ORG, { date: DAY, name: " " }),
+      /which holiday/,
+    );
+    const holidays = await addHolidayForUser(people.rita.userId, ORG, {
+      date: DAY,
+      name: "Islamic New Year",
+    });
+    assert.deepEqual(
+      holidays.map((item) => [item.date, item.name]),
+      [[DAY, "Islamic New Year"]],
+    );
+    holidayId = holidays[0]!.id;
+    await refused(
+      addHolidayForUser(people.rita.userId, ORG, { date: DAY, name: "Again" }),
+      /already a holiday: Islamic New Year/,
+    );
+  });
+
+  test("nobody needs a mark on a holiday, and it counts as a day off", async () => {
+    const day = await getAttendanceDayForUser(people.rita.userId, ORG, DAY);
+    assert.equal(day!.holiday, "Islamic New Year");
+    assert.ok(day!.rows.every((row) => row.derived === "holiday"));
+    assert.ok(
+      !(
+        await getAttendanceGapsForUser(people.rita.userId, ORG, "2025-07")
+      ).some((gap) => gap.date === DAY),
+    );
+
+    const sheet = await getAttendanceSheetForUser(
+      people.rita.userId,
+      ORG,
+      "2025-07",
+      "workers",
+    );
+    const welder = sheet!.rows.find((row) => row.staffId === welderId)!;
+    assert.equal(welder.cells[9], "holiday");
+    assert.equal(welder.totals.present, 1);
+    assert.equal(welder.totals.absent, 0);
+  });
+
+  test("someone who works on the holiday is marked as usual", async () => {
+    const day = await markAttendanceForUser(people.rita.userId, ORG, DAY, [
+      { staffId: welderId, status: "present" },
+    ]);
+    const row = day.rows.find((item) => item.staffId === welderId)!;
+    assert.equal(row.status, "present");
+  });
+
+  test("taken off the calendar, the day needs marks again", async () => {
+    assert.deepEqual(
+      await removeHolidayForUser(people.rita.userId, ORG, holidayId),
+      [],
+    );
+    assert.deepEqual(
+      await listHolidaysForUser(people.rita.userId, ORG, "2025"),
+      [],
+    );
+    assert.ok(
+      (await getAttendanceGapsForUser(people.rita.userId, ORG, "2025-07")).some(
+        (gap) => gap.date === DAY,
+      ),
+    );
+  });
+});
+
+describe("when people come in and leave", () => {
+  const DAY = "2025-08-04";
+  const times = (staffId: string, timeIn: string, timeOut = "") =>
+    setAttendanceTimesForUser(people.rita.userId, ORG, DAY, staffId, {
+      timeIn,
+      timeOut,
+    });
+  const rowOf = async (staffId: string) =>
+    (await getAttendanceDayForUser(people.rita.userId, ORG, DAY))!.rows.find(
+      (row) => row.staffId === staffId,
+    )!;
+
+  test("a time noted for someone not marked yet marks them present", async () => {
+    const day = await times(welderId, "08:25", "17:30");
+    const row = day.rows.find((item) => item.staffId === welderId)!;
+    assert.equal(row.status, "present");
+    assert.deepEqual([row.timeIn, row.timeOut], ["08:25", "17:30"]);
+    // The day starts at 08:00 and ten minutes are allowed.
+    assert.equal(day.workStartsAt, "08:00");
+    assert.equal(row.lateMinutes, 25);
+  });
+
+  test("within the minutes allowed is on time", async () => {
+    await times(people.adam.staffId, "08:10");
+    assert.equal((await rowOf(people.adam.staffId)).lateMinutes, 0);
+    await times(people.adam.staffId, "08:11");
+    assert.equal((await rowOf(people.adam.staffId)).lateMinutes, 11);
+  });
+
+  test("times are checked, and need someone who was at work", async () => {
+    await refused(times(welderId, "8.25"), /hours and minutes/);
+    await refused(
+      times(welderId, "09:00", "08:00"),
+      /after the time of coming in/,
+    );
+    await refused(
+      setAttendanceTimesForUser(people.adam.userId, ORG, DAY, welderId, {
+        timeIn: "08:00",
+        timeOut: "",
+      }),
+      /permission/,
+    );
+    await markAttendanceForUser(people.rita.userId, ORG, DAY, [
+      { staffId: people.amal.staffId, status: "absent" },
+    ]);
+    await refused(
+      times(people.amal.staffId, "08:00"),
+      /Amal is marked Absent on that day/,
+    );
+  });
+
+  test("someone marked absent afterwards has no times left", async () => {
+    await markAttendanceForUser(people.rita.userId, ORG, DAY, [
+      { staffId: people.adam.staffId, status: "absent" },
+    ]);
+    const row = await rowOf(people.adam.staffId);
+    assert.deepEqual([row.timeIn, row.lateMinutes], ["", 0]);
+  });
+
+  test("the monthly report counts the days someone came late", async () => {
+    const report = await getStaffMonthReportForUser(
+      people.rita.userId,
+      ORG,
+      "2025-08",
+    );
+    assert.equal(report!.rows.find((row) => row.staffId === welderId)!.late, 1);
+    assert.equal(
+      report!.rows.find((row) => row.staffId === people.adam.staffId)!.late,
+      0,
+    );
+  });
+
+  test("late is measured against the working day set for the company", async () => {
+    const settings = (await getCompanySettingsForUser(owner, ORG))!;
+    await refused(
+      saveCompanySettingsForUser(owner, ORG, {
+        ...settings,
+        workStartsAt: "eight",
+      }),
+      /when the working day starts/,
+    );
+    await saveCompanySettingsForUser(owner, ORG, {
+      ...settings,
+      workStartsAt: "08:30",
+      lateAfterMinutes: "0",
+    });
+    assert.equal((await rowOf(welderId)).lateMinutes, 0);
+    await times(welderId, "08:31", "17:30");
+    assert.equal((await rowOf(welderId)).lateMinutes, 1);
   });
 });

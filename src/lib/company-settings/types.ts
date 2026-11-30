@@ -13,6 +13,10 @@ export type CompanySettingsInput = {
   nameArabic: string;
   /** Printed under the monthly attendance sheet, one note per line. */
   attendanceSheetNotes: string;
+  /** When the working day starts, HH:MM: arrivals are measured from it. */
+  workStartsAt: string;
+  /** Minutes after the start that still count as on time. */
+  lateAfterMinutes: string;
   /** Printed on quotations, invoices and the other customer documents. */
   address: string;
   addressArabic: string;

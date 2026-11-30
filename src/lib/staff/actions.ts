@@ -3,6 +3,8 @@
 import { runAction } from "@/lib/actions/result";
 import { revalidateCompanyPages } from "@/lib/actions/revalidate";
 import { requireSession } from "@/lib/auth/session";
+import { saveStaffDocumentsForUser } from "@/lib/staff/document-queries";
+import type { StaffDocument } from "@/lib/staff/documents";
 import {
   createStaffForUser,
   createStaffLoginForUser,
@@ -139,5 +141,24 @@ export async function deleteStaffAction(orgCode: string, staffId: string) {
     const session = await requireSession();
     await deleteStaffForUser(session.userId, orgCode, staffId);
     revalidateCompanyPages();
+  });
+}
+
+/** Save an employee's papers and the days they run out. */
+export async function saveStaffDocumentsAction(
+  orgCode: string,
+  staffId: string,
+  documents: StaffDocument[],
+) {
+  return runAction(async () => {
+    const session = await requireSession();
+    const saved = await saveStaffDocumentsForUser(
+      session.userId,
+      orgCode,
+      staffId,
+      documents,
+    );
+    revalidateCompanyPages();
+    return saved;
   });
 }

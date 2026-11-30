@@ -43,6 +43,8 @@ const EDITABLE_KEYS: FieldKey[] = [
   "adminEmail",
   "nameArabic",
   "attendanceSheetNotes",
+  "workStartsAt",
+  "lateAfterMinutes",
   "address",
   "addressArabic",
   "poBox",
@@ -245,6 +247,8 @@ export function CompanySettingsClient({
           adminEmail: form.adminEmail,
           nameArabic: form.nameArabic,
           attendanceSheetNotes: form.attendanceSheetNotes,
+          workStartsAt: form.workStartsAt,
+          lateAfterMinutes: form.lateAfterMinutes,
           address: form.address,
           addressArabic: form.addressArabic,
           poBox: form.poBox,
@@ -450,6 +454,46 @@ export function CompanySettingsClient({
                       }
                       placeholder="FOR ANY CLARIFICATION AFTER 6.10PM END OF DUTY HOURS ASK FROM OFFICE"
                       className="field text-slate-900 transition"
+                    />
+                  </label>
+                </div>
+
+                <div className="border-t border-slate-200 px-4 py-3 sm:px-5">
+                  <h3 className="font-display text-sm font-semibold text-slate-900">
+                    Working day
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    When Reception notes the time someone came in, it is
+                    measured against this: later than the minutes allowed is
+                    late.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="field-label">Work starts at</span>
+                    <input
+                      type="time"
+                      value={form.workStartsAt}
+                      onChange={(event) =>
+                        updateField("workStartsAt", event.target.value)
+                      }
+                      className="field"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="field-label">
+                      Minutes allowed before it is late
+                    </span>
+                    <input
+                      inputMode="numeric"
+                      value={form.lateAfterMinutes}
+                      onChange={(event) =>
+                        updateField(
+                          "lateAfterMinutes",
+                          event.target.value.replace(/\D/g, ""),
+                        )
+                      }
+                      className="field"
                     />
                   </label>
                 </div>

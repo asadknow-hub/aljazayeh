@@ -200,6 +200,8 @@ describe("who can do what", () => {
     adminEmail: "",
     nameArabic: "",
     attendanceSheetNotes: "",
+    workStartsAt: "08:00",
+    lateAfterMinutes: "10",
     address: "",
     addressArabic: "",
     poBox: "",

@@ -9,6 +9,10 @@ import { appDateValue } from "@/lib/datetime/format";
 import { formTypesRaisedIn } from "@/lib/forms/definitions";
 import { listApprovalFormsForUser } from "@/lib/forms/queries";
 import { listNoticesForUser } from "@/lib/notices/queries";
+import {
+  listExpiringDocumentsForUser,
+  listStaffContactsForUser,
+} from "@/lib/staff/document-queries";
 import { firstParam, loadOrgPage } from "@/lib/org/page";
 import {
   isReceptionSection,
@@ -34,14 +38,25 @@ export default async function ReceptionPage({
 
   const today = appDateValue();
   const formTypes = formTypesRaisedIn("reception");
-  const [staff, vacations, visitors, attendance, gaps, notices, ...formLists] =
-    await Promise.all([
+  const [
+    staff,
+    vacations,
+    visitors,
+    attendance,
+    gaps,
+    notices,
+    contacts,
+    expiring,
+    ...formLists
+  ] = await Promise.all([
       listStaffOptionsForUser(session.userId, org.code),
       listOrgVacationRequestsForUser(session.userId, org.code),
       listVisitorLogsForUser(session.userId, org.code),
       getAttendanceDayForUser(session.userId, org.code, today),
       getAttendanceGapsForUser(session.userId, org.code, today.slice(0, 7)),
       listNoticesForUser(session.userId, org.code),
+      listStaffContactsForUser(session.userId, org.code),
+      listExpiringDocumentsForUser(session.userId, org.code),
       ...formTypes.map((type) =>
         listApprovalFormsForUser(session.userId, org.code, type),
       ),
@@ -66,6 +81,8 @@ export default async function ReceptionPage({
       attendanceGaps={gaps}
       notices={notices}
       canIssueNotice={can.issueNotice(org.access)}
+      contacts={contacts}
+      expiringDocuments={expiring}
       today={today}
       initialSection={initialSection}
     />

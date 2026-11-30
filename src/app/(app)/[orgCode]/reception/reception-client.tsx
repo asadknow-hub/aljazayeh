@@ -5,6 +5,7 @@ import { useState } from "react";
 import { AttendancePanel } from "@/app/(app)/[orgCode]/reception/attendance-panel";
 import { LeavePanel } from "@/app/(app)/[orgCode]/reception/leave-panel";
 import { NoticesPanel } from "@/app/(app)/[orgCode]/reception/notices-panel";
+import { PhoneListPanel } from "@/app/(app)/[orgCode]/reception/phone-list-panel";
 import { TodayPanel } from "@/app/(app)/[orgCode]/reception/today-panel";
 import { VisitorsPanel } from "@/app/(app)/[orgCode]/reception/visitors-panel";
 import { FormsPanel } from "@/components/forms/forms-panel";
@@ -23,6 +24,8 @@ import {
   type ReceptionSection,
 } from "@/lib/reception/sections";
 import type { NoticeView } from "@/lib/notices/types";
+import type { StaffContact } from "@/lib/staff/document-queries";
+import type { ExpiringDocument } from "@/lib/staff/documents";
 import type { StaffOption } from "@/lib/staff/types";
 import type { VacationRequestView } from "@/lib/vacation/types";
 import type { VisitorLogView } from "@/lib/visitors/types";
@@ -40,6 +43,10 @@ type ReceptionClientProps = {
   /** Notices and warnings the signed-in person may see. */
   notices: NoticeView[];
   canIssueNotice: boolean;
+  /** Everyone's telephone and email. */
+  contacts: StaffContact[];
+  /** Staff papers that have run out or are about to. */
+  expiringDocuments: ExpiringDocument[];
   /** Today's date in Dubai. */
   today: string;
   initialSection: ReceptionSection;
@@ -55,6 +62,8 @@ export function ReceptionClient({
   attendanceGaps,
   notices,
   canIssueNotice,
+  contacts,
+  expiringDocuments,
   today,
   initialSection,
 }: ReceptionClientProps) {
@@ -127,6 +136,7 @@ export function ReceptionClient({
               forms={forms}
               gaps={attendanceGaps}
               notices={notices}
+              expiringDocuments={expiringDocuments}
               onOpen={open}
             />
           ) : null}
@@ -154,6 +164,7 @@ export function ReceptionClient({
               staffNames={staffOptions.map((person) => person.fullName)}
             />
           ) : null}
+          {section === "phones" ? <PhoneListPanel contacts={contacts} /> : null}
           {section === "notices" ? (
             <NoticesPanel
               orgCode={org.code}
