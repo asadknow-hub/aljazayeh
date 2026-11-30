@@ -208,8 +208,8 @@ someone else is put in that position: forms wait for the holder's signature.
 
 ### 6.4 Reception
 
-Sidebar sections: **Today**, Attendance, Vacation, Visitors, and the forms Reception raises
-(Fine notices, Medical amounts, Overtime).
+Sidebar sections: **Today**, Attendance, Vacation, Visitors, the forms Reception raises
+(Fine notices, Medical amounts, Overtime), and Notices & warnings.
 
 **Today** is what Reception opens on, the day at a glance: how many are marked and who is not
 in (not marked yet, absent, half day, on leave); who is away, back within three days, or going
@@ -317,12 +317,34 @@ A form is **defined, not programmed**: what it asks is in
 [`src/lib/signoffs/chains.ts`](src/lib/signoffs/chains.ts). Entering, numbering, signing and
 access are shared. Adding a form of this kind for another company means adding those three entries.
 
+### 6.5b Notices and warnings
+
+Those who run the company (the owners and administrators) write a **notice, warning or final
+warning** for an employee: a letter on the company's letterhead with a subject and a text
+(`/{code}/notices/new`, reached from Reception → Notices & warnings or from the employee's
+staff record). The writer **names who signs it**, in order, from the active staff who have a
+login; someone on the Organization chart signs under their position, others under their
+profession. The writer signs by issuing it.
+
+It then goes round the people named, one after another, each signing with their approval PIN
+from My Tasks. A signer who rejects it stops it. Once everyone has signed it is **Reception's to
+hand over**: it appears on the home screen of Reception's staff, on Reception's Today and in
+its list; Reception prints it, has the employee sign the box for receiving it, and records how
+and when it reached them: handed over and signed for, handed over but the employee refused to
+sign, or sent because the employee is not at work. Until then the owners can **withdraw** it.
+
+Reception sees a notice only once it is signed; the employee can open their own once it has
+reached them. Every step is in All Logs. Code: `src/lib/notices`, table `staff_notices`; its
+signatures use the shared sign-off mechanism with signers named on the document itself
+(`NamedSigners` in `src/lib/signoffs/chains.ts`).
+
 ### 6.6 All Logs
 
 The company's activity log, newest first, for those who run the company: what was done, about
 whom, and by whom. It keeps staff records (created, activated, logins), leave (requested,
-approved, rejected), the signed forms (raised, each signature, rejected), visitors (logged,
-corrected, removed) and attendance. For attendance the sheet itself is the record of each day;
+approved, rejected), the signed forms (raised, each signature, rejected), notices and warnings
+(issued, signed, rejected, withdrawn, delivered), visitors (logged, corrected, removed) and
+attendance. For attendance the sheet itself is the record of each day;
 the log keeps what the sheet cannot: a mark that was changed or removed, with what it was
 before, and a day that was filled in after the day itself (one line per day). The log is
 filtered by kind and searched. Lines are append-only (`staff_activity_logs`; `staff_id` is

@@ -63,6 +63,9 @@ export const can = {
   seeOvertimePay: (access: OrgAccess) =>
     can.manageStaff(access) || can.openDepartment(access, "accounts"),
 
+  /** Issue a notice or warning to an employee: those who run the company. */
+  issueNotice: (access: OrgAccess) => isLeadership(access),
+
   /** Keep the company's bank accounts: whoever works in Accounts. */
   manageBankAccounts: (access: OrgAccess) =>
     can.openDepartment(access, "accounts"),

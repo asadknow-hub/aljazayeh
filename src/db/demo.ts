@@ -20,6 +20,10 @@ import {
   createApprovalFormForUser,
   signApprovalFormForUser,
 } from "@/lib/forms/queries";
+import {
+  createNoticeForUser,
+  signNoticeForUser,
+} from "@/lib/notices/queries";
 import { createOrganizationForUser } from "@/lib/org/queries";
 import {
   saveSignatureForUser,
@@ -389,6 +393,21 @@ async function loadCompany(ownerId: string) {
     jobHandledBy: "Reyaz",
     leaveAvailableDays: "",
     officeComments: "",
+  });
+
+  // A warning written by an owner, signed by the other owner, and now with
+  // Reception to hand over.
+  const warning = await createNoticeForUser(abu.userId, ORG, {
+    staffId: staffIds["Mostafa"]!,
+    kind: "warning",
+    subject: "Leaving the workshop without telling the foreman",
+    body: "On Tuesday you left the workshop for two hours without telling the foreman.\n\nYou are reminded that nobody leaves during working hours without the foreman's permission. If it happens again the company will take further action.",
+    signerIds: [didar.staffId],
+  });
+  await signNoticeForUser(didar.userId, ORG, warning.id, {
+    pin: PIN,
+    decision: "approved",
+    remarks: "",
   });
 
   console.log(

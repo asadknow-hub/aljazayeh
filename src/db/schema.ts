@@ -650,6 +650,53 @@ export const attendanceRecords = pgTable(
   ],
 );
 
+/**
+ * A notice or warning the owners issue to an employee. The owner who writes
+ * it names who else signs it; once everyone has signed, Reception hands it
+ * to the employee and records how. Signatures are in `document_signoffs`
+ * under the type "staff_notice".
+ */
+export const staffNotices = pgTable(
+  "staff_notices",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    referenceNo: text("reference_no").notNull(),
+    /** "notice", "warning" or "final_warning". */
+    kind: text("kind").notNull(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staffMembers.id, { onDelete: "restrict" }),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    /** Who signs it besides its writer, in the order they sign. */
+    signers: jsonb("signers")
+      .$type<{ staffId: string; label: string }[]>()
+      .notNull()
+      .default([]),
+    /** pending, rejected, ready (to hand over), delivered or withdrawn. */
+    status: text("status").notNull().default("pending"),
+    /** How it reached the employee: handed, refused or sent. */
+    deliveryMethod: text("delivery_method").notNull().default(""),
+    deliveredOn: date("delivered_on", { mode: "string" }),
+    deliveryNote: text("delivery_note").notNull().default(""),
+    deliveredByUserId: uuid("delivered_by_user_id").references(() => users.id, {
+      onDelete: "restrict",
+    }),
+    createdByUserId: uuid("created_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    ...timestamps,
+  },
+  (table) => [
+    index("staff_notices_org_idx").on(table.organizationId),
+    index("staff_notices_staff_idx").on(table.staffId),
+    ...orgMemberRecords("staff_notices"),
+  ],
+);
+
 /** Reception visitor / call log. */
 export const visitorLogs = pgTable(
   "visitor_logs",

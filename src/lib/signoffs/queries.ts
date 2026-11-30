@@ -11,18 +11,28 @@ import {
   resolveChain,
   type ChainBox,
   type DocumentType,
+  type SignedDocument,
   type SignoffDecision,
   type SignoffState,
   type SignoffStepView,
 } from "@/lib/signoffs/chains";
 
-/** The boxes a document has today, from the organisation chart. */
+/** What a document's signatures are filed under. */
+const typeOf = (doc: SignedDocument): string =>
+  typeof doc === "string" ? doc : doc.type;
+
+/**
+ * The boxes a document has today: from the organisation chart, or the ones
+ * the document names itself.
+ */
 async function loadChain(
   tx: DbTransaction,
   org: ResolvedOrg,
-  type: DocumentType,
+  doc: SignedDocument,
 ): Promise<ChainBox[]> {
-  return resolveChain(type, await loadPositions(tx, org.id));
+  return typeof doc === "string"
+    ? resolveChain(doc, await loadPositions(tx, org.id))
+    : doc.boxes;
 }
 
 /**
@@ -47,7 +57,7 @@ export async function assertChainStaffed(
 
 async function loadSignoffRows(
   tx: DbTransaction,
-  type: DocumentType,
+  type: string,
   documentId: string,
 ) {
   return tx
@@ -85,12 +95,12 @@ export async function isSignerOf(
   tx: DbTransaction,
   org: ResolvedOrg,
   userId: string,
-  type: DocumentType,
+  type: SignedDocument,
   documentId: string,
 ): Promise<boolean> {
   const chain = await loadChain(tx, org, type);
   if (chain.some((box) => box.staffId === org.access.staffId)) return true;
-  const rows = await loadSignoffRows(tx, type, documentId);
+  const rows = await loadSignoffRows(tx, typeOf(type), documentId);
   return rows.some((row) => row.signedByUserId === userId);
 }
 
@@ -105,11 +115,11 @@ export async function isSignerOf(
 export async function loadSignoffState(
   tx: DbTransaction,
   org: ResolvedOrg,
-  type: DocumentType,
+  type: SignedDocument,
   documentId: string,
   options: { finished: boolean },
 ): Promise<SignoffState> {
-  const rows = await loadSignoffRows(tx, type, documentId);
+  const rows = await loadSignoffRows(tx, typeOf(type), documentId);
   const rejected = rows.some((row) => row.decision === "rejected");
   const signed = rows.map(signedBox);
 
@@ -152,7 +162,7 @@ async function insertSignoff(
   org: ResolvedOrg,
   userId: string,
   values: {
-    type: DocumentType;
+    type: string;
     documentId: string;
     box: ChainBox;
     decision: SignoffDecision;
@@ -191,7 +201,7 @@ export async function signAsPreparer(
   tx: DbTransaction,
   org: ResolvedOrg,
   userId: string,
-  type: DocumentType,
+  type: SignedDocument,
   documentId: string,
 ): Promise<void> {
   const box = (await loadChain(tx, org, type)).find(
@@ -199,7 +209,7 @@ export async function signAsPreparer(
   );
   if (!box) return;
   await insertSignoff(tx, org, userId, {
-    type,
+    type: typeOf(type),
     documentId,
     box,
     decision: "approved",
@@ -216,7 +226,7 @@ export async function signNextStep(
   tx: DbTransaction,
   org: ResolvedOrg,
   userId: string,
-  type: DocumentType,
+  type: SignedDocument,
   documentId: string,
   input: { decision: SignoffDecision; remarks: string },
 ): Promise<SignoffState> {
@@ -237,13 +247,13 @@ export async function signNextStep(
     throw new UserError("Give a reason for rejecting.");
   }
 
-  const rows = await loadSignoffRows(tx, type, documentId);
+  const rows = await loadSignoffRows(tx, typeOf(type), documentId);
   const signedKeys = new Set(rows.map((row) => row.signerKey));
   const box = (await loadChain(tx, org, type)).find(
     (item) => !signedKeys.has(item.key),
   )!;
   await insertSignoff(tx, org, userId, {
-    type,
+    type: typeOf(type),
     documentId,
     box,
     decision: input.decision,

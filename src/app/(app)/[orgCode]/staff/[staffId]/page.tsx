@@ -1,6 +1,7 @@
 import { can } from "@/lib/access/access";
 import { notFound } from "next/navigation";
 import { StaffDetailClient } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-detail-client";
+import { listStaffNoticesForUser } from "@/lib/notices/queries";
 import { firstParam, loadOrgPage } from "@/lib/org/page";
 import { getStaffForUser } from "@/lib/staff/queries";
 import {
@@ -29,6 +30,11 @@ export default async function StaffDetailPage({
     org.code,
     staffId,
   );
+  const notices = await listStaffNoticesForUser(
+    session.userId,
+    org.code,
+    staffId,
+  );
 
   const section = firstParam((await searchParams).section);
   const initialSection: StaffDetailSection = isStaffDetailSection(section)
@@ -40,6 +46,7 @@ export default async function StaffDetailPage({
       org={org}
       initialStaff={staff}
       initialVacations={vacations}
+      notices={notices}
       initialSection={initialSection}
       viewer={{
         staffId: org.access.staffId,

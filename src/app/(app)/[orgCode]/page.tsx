@@ -13,6 +13,11 @@ import {
   stageNumber,
   workflowDepartmentLabel,
 } from "@/lib/inquiries/stages";
+import {
+  listNoticesAwaitingMySignature,
+  listNoticesToHandOver,
+} from "@/lib/notices/queries";
+import { noticeTitle } from "@/lib/notices/types";
 import { loadOrgPage } from "@/lib/org/page";
 import { listVacationsAwaitingMySignature } from "@/lib/vacation/queries";
 
@@ -25,12 +30,15 @@ export default async function CompanyPage({
 }) {
   const { session, org } = await loadOrgPage((await params).orgCode);
 
-  const [inquiries, unassigned, leave, forms] = await Promise.all([
-    listInquiryTasksForUser(session.userId, org.code),
-    listUnassignedInquiriesForUser(session.userId, org.code),
-    listVacationsAwaitingMySignature(session.userId, org.code),
-    listFormsAwaitingMySignature(session.userId, org.code),
-  ]);
+  const [inquiries, unassigned, leave, forms, noticesToSign, noticesToHandOver] =
+    await Promise.all([
+      listInquiryTasksForUser(session.userId, org.code),
+      listUnassignedInquiriesForUser(session.userId, org.code),
+      listVacationsAwaitingMySignature(session.userId, org.code),
+      listFormsAwaitingMySignature(session.userId, org.code),
+      listNoticesAwaitingMySignature(session.userId, org.code),
+      listNoticesToHandOver(session.userId, org.code),
+    ]);
   const tasks = [
     ...inquiries.map(({ inquiry, reason }) => ({
       href: `/${org.code}/${inquiry.owningDepartmentKey}/inquiries/${inquiry.id}`,
@@ -65,6 +73,19 @@ export default async function CompanyPage({
         .filter(Boolean)
         .join(" · "),
       action: "Open and sign",
+    })),
+    ...noticesToSign.map((item) => ({
+      href: `/${org.code}/notices/${item.id}`,
+      title: `${noticeTitle(item.kind)} · ${item.staffName}`,
+      detail: `${item.referenceNo} · ${item.subject}`,
+      action: "Open and sign",
+    })),
+    // Signed by everyone: for Reception to hand to the employee.
+    ...noticesToHandOver.map((item) => ({
+      href: `/${org.code}/notices/${item.id}`,
+      title: `${noticeTitle(item.kind)} · ${item.staffName}`,
+      detail: `${item.referenceNo} · signed, ready to hand over`,
+      action: "Open and hand over",
     })),
   ];
 
