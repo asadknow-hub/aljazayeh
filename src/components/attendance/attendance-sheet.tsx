@@ -20,6 +20,7 @@ const SHADE: Partial<Record<AttendanceCell, string>> = {
   md: "bg-[#e3e3e3]",
   vacation: "bg-[#e3e3e3]",
   not_joined: "bg-[#e3e3e3]",
+  holiday: "bg-[#e3e3e3]",
 };
 
 /** Leave and days before joining print as one block across the days. */

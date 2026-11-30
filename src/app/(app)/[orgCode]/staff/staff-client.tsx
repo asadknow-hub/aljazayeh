@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useMemo,
@@ -23,6 +24,13 @@ import {
   type StaffStatus,
   type StaffView,
 } from "@/lib/staff/types";
+import {
+  DOCUMENT_REMINDER_DAYS,
+  DOCUMENT_URGENT_DAYS,
+  expiryText,
+  staffDocumentLabel,
+  type ExpiringDocument,
+} from "@/lib/staff/documents";
 import { unwrap } from "@/lib/actions/result";
 
 type StaffClientProps = {
@@ -32,6 +40,8 @@ type StaffClientProps = {
     code: string;
   };
   initialStaff: StaffView[];
+  /** Papers that have run out or are about to. */
+  expiringDocuments: ExpiringDocument[];
   /** Departments the company does not have; nobody is put in those. */
   closedDepartments: string[];
 };
@@ -57,6 +67,7 @@ function statusLabel(status: StaffStatus) {
 export function StaffClient({
   org,
   initialStaff,
+  expiringDocuments,
   closedDepartments,
 }: StaffClientProps) {
   usePageTitle("Staff");
@@ -203,6 +214,41 @@ export function StaffClient({
           Add staff
         </button>
       </div>
+
+      {expiringDocuments.length > 0 ? (
+        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">
+            {expiringDocuments.length}{" "}
+            {expiringDocuments.length === 1 ? "document" : "documents"} run
+            out within {DOCUMENT_REMINDER_DAYS} days or already have
+          </p>
+          <ul className="mt-1.5 flex flex-col gap-0.5">
+            {expiringDocuments.slice(0, 6).map((item) => (
+              <li key={`${item.staffId}-${item.kind}`}>
+                <Link
+                  href={`/${org.code}/staff/${item.staffId}?section=documents`}
+                  className="hover:underline"
+                >
+                  <span className="font-medium">{item.staffName}</span> ·{" "}
+                  {staffDocumentLabel(item.kind)}{" "}
+                  <span
+                    className={
+                      item.daysLeft <= DOCUMENT_URGENT_DAYS
+                        ? "font-medium text-red-700"
+                        : ""
+                    }
+                  >
+                    {expiryText(item.daysLeft)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+            {expiringDocuments.length > 6 ? (
+              <li>and {expiringDocuments.length - 6} more</li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="mb-3">
         <input

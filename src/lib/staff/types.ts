@@ -68,6 +68,7 @@ export const STAFF_DETAIL_SECTIONS = [
   "profile",
   "salary",
   "contract",
+  "documents",
   "vacation",
   "notices",
   "login",

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { usePageTitle } from "@/components/providers/page-title-provider";
 import { useToast } from "@/components/providers/toast-provider";
+import { StaffDocumentsSection } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-documents-section";
 import { StaffLoginSection } from "@/app/(app)/[orgCode]/staff/[staffId]/staff-login-section";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
@@ -40,12 +41,14 @@ import {
   type VacationRequestView,
 } from "@/lib/vacation/types";
 import { noticeTitle, type NoticeView } from "@/lib/notices/types";
+import type { StaffDocument } from "@/lib/staff/documents";
 import { unwrap } from "@/lib/actions/result";
 
 const SECTION_LABELS: Record<StaffDetailSection, string> = {
   profile: "Profile",
   salary: "Salary",
   contract: "Contract",
+  documents: "Documents",
   vacation: "Vacation",
   notices: "Notices",
   login: "Login",
@@ -58,6 +61,10 @@ type StaffDetailClientProps = {
   initialVacations: VacationRequestView[];
   /** The notices and warnings issued to this person. */
   notices: NoticeView[];
+  /** Their papers that run out, one line for every kind. */
+  documents: StaffDocument[];
+  /** Today's date in Dubai. */
+  today: string;
   initialSection: StaffDetailSection;
   viewer: { staffId: string; canManageCompany: boolean };
   /** Departments the company does not have; nobody is put in those. */
@@ -69,6 +76,8 @@ export function StaffDetailClient({
   initialStaff,
   initialVacations: vacations,
   notices,
+  documents,
+  today,
   initialSection,
   viewer,
   closedDepartments,
@@ -793,6 +802,20 @@ export function StaffDetailClient({
                     ))}
                   </ul>
                 )}
+              </SectionShell>
+            ) : null}
+
+            {section === "documents" ? (
+              <SectionShell
+                title="Documents"
+                description="Passport, visa, Emirates ID and the other papers that run out, with the day each expires."
+              >
+                <StaffDocumentsSection
+                  orgCode={org.code}
+                  staffId={staff.id}
+                  initialDocuments={documents}
+                  today={today}
+                />
               </SectionShell>
             ) : null}
 

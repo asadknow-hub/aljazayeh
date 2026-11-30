@@ -14,7 +14,7 @@ const days = (value: number) => (value ? String(value) : "");
  * landscape). What is on screen is what prints.
  */
 export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
-  const columns = report.showsPay ? 12 : 11;
+  const columns = report.showsPay ? 13 : 12;
   const sum = (rows: StaffMonthRow[], key: keyof StaffMonthRow) =>
     rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
 
@@ -47,6 +47,7 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
             <th className={`${head} w-[6%]`}>HALF DAYS</th>
             <th className={`${head} w-[7%]`}>LEAVE DAYS</th>
             <th className={`${head} w-[7%]`}>NOT MARKED</th>
+            <th className={`${head} w-[6%]`}>LATE DAYS</th>
             <th className={`${head} w-[8%]`}>OVER TIME HOURS</th>
             {report.showsPay ? (
               <th className={`${head} w-[9%]`}>OVER TIME AMOUNT</th>
@@ -82,6 +83,7 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
                   <td className={num}>{days(row.half)}</td>
                   <td className={num}>{days(row.leave)}</td>
                   <td className={num}>{days(row.notMarked)}</td>
+                  <td className={num}>{days(row.late)}</td>
                   <td className={num}>{days(row.overtimeHours)}</td>
                   {report.showsPay ? (
                     <td className={num}>{money(row.overtimeAmount ?? 0)}</td>
@@ -99,6 +101,7 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
                 <td className={num}>{days(sum(rows, "half"))}</td>
                 <td className={num}>{days(sum(rows, "leave"))}</td>
                 <td className={num}>{days(sum(rows, "notMarked"))}</td>
+                <td className={num}>{days(sum(rows, "late"))}</td>
                 <td className={num}>
                   {days(Math.round(sum(rows, "overtimeHours") * 100) / 100)}
                 </td>
@@ -122,7 +125,8 @@ export function StaffMonthReportView({ report }: { report: StaffMonthReport }) {
         ) : null}
       </table>
       <p className="mt-2 text-[10px] leading-snug">
-        Present days include OFF and MD days, as on the attendance sheet.
+        Present days include OFF, MD and public holidays, as on the attendance
+        sheet. Late days are counted on the days a time of coming in was noted.
         Overtime, fines and medical count once they are approved
         {report.awaitingApproval > 0
           ? `; ${report.awaitingApproval} ${report.awaitingApproval === 1 ? "form" : "forms"} of this month ${report.awaitingApproval === 1 ? "is" : "are"} still being signed and not counted yet`

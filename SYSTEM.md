@@ -197,6 +197,12 @@ Org-scoped HR directory:
 - Salary & contract fields on the staff record
 - Detail sections for vacation history, login and actions
 - **Login** tab: give the person a username and password, reset it, or make them an administrator
+- **Documents** tab: the person's papers that run out (passport, residence visa, Emirates ID,
+  labour card, health insurance, driving licence) with the number and the day each expires.
+  One that has run out, or will within 60 days, is pointed out on the Staff page and on
+  Reception's Today, the most pressing first; within 30 days it is shown in red. The
+  passport's number is the one on the profile. Table `staff_documents`.
+- **Notices** tab: what the company has issued to the person (see 6.5b).
 
 New company creators automatically get a linked Admin staff row so they can assign/approve immediately.
 
@@ -212,16 +218,31 @@ Sidebar sections: **Today**, Attendance, Vacation, Visitors, the forms Reception
 (Fine notices, Medical amounts, Overtime), and Notices & warnings.
 
 **Today** is what Reception opens on, the day at a glance: how many are marked and who is not
-in (not marked yet, absent, half day, on leave); who is away, back within three days, or going
-on leave within a week; visitors and calls today; the leave requests and forms Reception raised
+in or came late (not marked yet, absent, half day, late, on leave); who is away, back within
+three days, or going on leave within a week; visitors and calls today; staff papers that are
+running out; the leave requests and forms Reception raised
 that are still being signed or were rejected in the last two weeks; and what has been left
 undone: earlier days of the month on which somebody has no mark (each opens Attendance on that
 day) and inquiries Reception sent that nobody has taken yet.
+
+**Phone list** gives Reception everyone's telephone and email, searched by name, ID or
+profession. Reception cannot open Staff; numbers are changed on the staff record.
 
 **Attendance** follows the company's paper "Employee Attendance Sheet". Reception marks each
 person once a day: P (present), A (absent), HF (half day), MD or OFF (Friday is the weekly day
 off). "Mark the rest Present" fills in everyone not marked yet. Two things fill in on their own:
 approved leave shows as VACATION, and days before a person's joining date show as NEW JOIN.
+
+**Public holidays** are kept from Attendance → Holidays (table `company_holidays`). On a
+holiday nobody needs a mark: it shows as PH on the sheet and counts as a day off for
+everyone; someone who works that day is marked as usual. Approved leave runs through a
+holiday, since leave is counted in calendar days.
+
+**Times.** Reception can note when someone came in and left ("Time" on their row). Noting a
+time for someone not marked yet marks them present. Coming in later than the company's start
+of the working day by more than the minutes allowed (both set in Company Settings → Working
+day; 08:00 and 10 minutes to begin with) is **late**: shown on the row, on Today and counted
+as late days on the monthly staff report. Someone marked absent or off has no times.
 
 The **monthly sheet** (`/{code}/reception/attendance`) is laid out like the paper form, one for
 Workers and one for Office staff, and prints on one A4 landscape page. Totals count P, OFF and MD
@@ -229,8 +250,8 @@ as present days; A, vacation and days before joining as absent days; half days s
 printed under the sheet are set in Company Settings → Printed forms.
 
 The **monthly staff report** (`/{code}/reception/report`) puts the month for every employee on
-one sheet: present, absent, half and leave days, days not marked, overtime hours, fines and
-the employee's 30% of medical bills. It is what the salaries are worked out from, so only
+one sheet: present, absent, half and leave days, days not marked, late days, overtime hours,
+fines and the employee's 30% of medical bills. It is what the salaries are worked out from, so only
 approved forms count, each in the month it is about (overtime by the day worked, a medical
 bill by its date, a fine by the day the notice was raised); forms still being signed are
 counted in a note under the sheet. The overtime amount is a column only for those who may see

@@ -12,6 +12,13 @@ import {
 } from "@/lib/forms/definitions";
 import type { NoticeView } from "@/lib/notices/types";
 import type { ReceptionSection } from "@/lib/reception/sections";
+import {
+  DOCUMENT_REMINDER_DAYS,
+  DOCUMENT_URGENT_DAYS,
+  expiryText,
+  staffDocumentLabel,
+  type ExpiringDocument,
+} from "@/lib/staff/documents";
 import type { VacationRequestView } from "@/lib/vacation/types";
 import type { VisitorLogView } from "@/lib/visitors/types";
 
@@ -26,6 +33,8 @@ type TodayPanelProps = {
   gaps: { date: string; missing: number }[];
   /** Notices and warnings the signed-in person may see. */
   notices: NoticeView[];
+  /** Staff papers that have run out or are about to. */
+  expiringDocuments: ExpiringDocument[];
   /** Go to a section; for attendance, on a given day. */
   onOpen: (section: ReceptionSection, date?: string) => void;
 };
@@ -89,6 +98,7 @@ export function TodayPanel({
   forms,
   gaps,
   notices,
+  expiringDocuments,
   onOpen,
 }: TodayPanelProps) {
   // Attendance today.
@@ -101,6 +111,9 @@ export function TodayPanel({
   const absent = of("absent");
   const half = of("half_day");
   const here = marked.length - absent.length - half.length;
+  const late = due.filter((row) => row.lateMinutes > 0);
+  // A public holiday needs no marks at all.
+  const holidayToday = day.holiday;
 
   // Leave around today.
   const approved = vacations.filter((item) => item.status === "approved");
@@ -180,7 +193,8 @@ export function TodayPanel({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile
           label="Attendance"
-          value={`${marked.length} of ${due.length - onLeaveToday.length} marked`}
+          // Of those who need a mark: not people on leave or on a holiday.
+          value={`${marked.length} of ${marked.length + toMark.length} marked`}
           note={
             toMark.length > 0
               ? `${toMark.length} still to mark.`
@@ -256,10 +270,19 @@ export function TodayPanel({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Block title="Who is not in today">
-          {absent.length + half.length + onLeaveToday.length + toMark.length ===
-          0 ? (
-            <p>Everyone is in.</p>
+        <Block title="Who is not in today, or came late">
+          {holidayToday ? (
+            <p>
+              Today is a public holiday ({holidayToday}). Nobody needs a mark;
+              mark only those who work.
+            </p>
+          ) : absent.length +
+              half.length +
+              onLeaveToday.length +
+              toMark.length +
+              late.length ===
+            0 ? (
+            <p>Everyone is in, and on time.</p>
           ) : (
             <dl className="flex flex-col gap-2">
               {toMark.length > 0 ? (
@@ -284,6 +307,20 @@ export function TodayPanel({
                     Half day ({half.length})
                   </dt>
                   <dd>{names(half)}</dd>
+                </div>
+              ) : null}
+              {late.length > 0 ? (
+                <div>
+                  <dt className="font-medium text-slate-900">
+                    Came late ({late.length})
+                  </dt>
+                  <dd>
+                    {names(
+                      late.map(
+                        (row) => `${row.fullName} (${row.lateMinutes} min)`,
+                      ),
+                    )}
+                  </dd>
                 </div>
               ) : null}
               {onLeaveToday.length > 0 ? (
@@ -363,6 +400,45 @@ export function TodayPanel({
               {waiting.length + rejected.length > 8 ? (
                 <li className="pt-1.5 text-slate-500">
                   and {waiting.length + rejected.length - 8} more in the lists
+                </li>
+              ) : null}
+            </ul>
+          )}
+        </Block>
+
+        <Block title="Documents running out">
+          {expiringDocuments.length === 0 ? (
+            <p>
+              No passport, visa, Emirates ID or other paper on record runs out
+              in the next {DOCUMENT_REMINDER_DAYS} days.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {expiringDocuments.slice(0, 8).map((item) => (
+                <li
+                  key={`${item.staffId}-${item.kind}`}
+                  className="flex flex-wrap items-baseline justify-between gap-x-3"
+                >
+                  <span className="min-w-0 break-words">
+                    <span className="font-medium text-slate-900">
+                      {item.staffName}
+                    </span>{" "}
+                    · {staffDocumentLabel(item.kind)}
+                  </span>
+                  <span
+                    className={
+                      item.daysLeft <= DOCUMENT_URGENT_DAYS
+                        ? "font-medium text-red-700"
+                        : "text-amber-800"
+                    }
+                  >
+                    {expiryText(item.daysLeft)}
+                  </span>
+                </li>
+              ))}
+              {expiringDocuments.length > 8 ? (
+                <li className="text-slate-500">
+                  and {expiringDocuments.length - 8} more
                 </li>
               ) : null}
             </ul>

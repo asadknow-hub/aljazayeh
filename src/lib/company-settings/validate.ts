@@ -46,6 +46,21 @@ export function normalizeCompanySettingsInput(
   assertUrl("Instagram page", instagramUrl);
   assertUrl("Facebook page", facebookUrl);
 
+  const workStartsAt = clean(input.workStartsAt ?? "") || "08:00";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(workStartsAt)) {
+    throw new UserError("Enter when the working day starts as hours and minutes.");
+  }
+  const lateAfterMinutes = Number(clean(input.lateAfterMinutes ?? "") || "0");
+  if (
+    !Number.isInteger(lateAfterMinutes) ||
+    lateAfterMinutes < 0 ||
+    lateAfterMinutes > 120
+  ) {
+    throw new UserError(
+      "The minutes allowed before someone is late are a whole number up to 120.",
+    );
+  }
+
   return {
     companyName,
     telephoneNumber: clean(input.telephoneNumber),
@@ -63,6 +78,8 @@ export function normalizeCompanySettingsInput(
       .map(clean)
       .filter(Boolean)
       .join("\n"),
+    workStartsAt,
+    lateAfterMinutes: String(lateAfterMinutes),
     address: clean(input.address ?? ""),
     addressArabic: clean(input.addressArabic ?? ""),
     poBox: clean(input.poBox ?? ""),

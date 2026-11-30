@@ -1,11 +1,18 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { withTenantContext } from "@/db/client";
-import { approvalForms, staffMembers } from "@/db/schema";
+import { approvalForms, attendanceRecords, staffMembers } from "@/db/schema";
 import { can } from "@/lib/access/access";
-import { loadMonthAttendance } from "@/lib/attendance/queries";
-import { attendanceTotals, type AttendanceGroup } from "@/lib/attendance/types";
+import {
+  loadMonthAttendance,
+  loadWorkingDay,
+} from "@/lib/attendance/queries";
+import {
+  attendanceTotals,
+  lateMinutes,
+  type AttendanceGroup,
+} from "@/lib/attendance/types";
 import { isIsoMonth } from "@/lib/datetime/calendar";
 import { appDateValue } from "@/lib/datetime/format";
 import { MEDICAL_COMPANY_SHARE } from "@/lib/forms/definitions";
@@ -24,6 +31,8 @@ export type StaffMonthRow = {
   leave: number;
   /** Days up to yesterday with no mark at all. */
   notMarked: number;
+  /** Days they came in late, of the days a time was noted. */
+  late: number;
   /** Hours on approved overtime sheets. */
   overtimeHours: number;
   /** What the approved overtime comes to; null for who may not see pay. */
@@ -125,6 +134,27 @@ export async function getStaffMonthReportForUser(
       }
     }
 
+    // Late arrivals, of the days Reception noted when someone came in.
+    const hours = await loadWorkingDay(tx, org.id);
+    const lateDays = new Map<string, number>();
+    for (const row of await tx
+      .select({
+        staffId: attendanceRecords.staffId,
+        timeIn: attendanceRecords.timeIn,
+      })
+      .from(attendanceRecords)
+      .where(
+        and(
+          eq(attendanceRecords.organizationId, org.id),
+          gte(attendanceRecords.workDate, dates[0]!),
+          lte(attendanceRecords.workDate, dates.at(-1)!),
+        ),
+      )) {
+      if (lateMinutes(row.timeIn, hours.workStartsAt, hours.lateAfterMinutes)) {
+        lateDays.set(row.staffId, (lateDays.get(row.staffId) ?? 0) + 1);
+      }
+    }
+
     const showsPay = can.seeOvertimePay(org.access);
     const count = (cells: string[], ...values: string[]) =>
       cells.filter((cell) => values.includes(cell)).length;
@@ -147,6 +177,7 @@ export async function getStaffMonthReportForUser(
         notMarked: person.cells.filter(
           (cell, index) => cell === "" && dates[index]! < today,
         ).length,
+        late: lateDays.get(person.staffId) ?? 0,
         overtimeHours: round2(overtime.get(person.staffId)?.hours ?? 0),
         overtimeAmount: showsPay
           ? round2(overtime.get(person.staffId)?.amount ?? 0)

@@ -4,7 +4,10 @@ import { getAdminDatabaseUrl } from "@/db/admin-env";
 import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
-import { markAttendanceForUser } from "@/lib/attendance/queries";
+import {
+  addHolidayForUser,
+  markAttendanceForUser,
+} from "@/lib/attendance/queries";
 import { isWeeklyOff, type AttendanceStatus } from "@/lib/attendance/types";
 import { authenticateUser } from "@/lib/auth/authenticate";
 import {
@@ -12,7 +15,7 @@ import {
   saveCompanyLogoForUser,
   saveCompanySettingsForUser,
 } from "@/lib/company-settings/queries";
-import { datesOfMonth } from "@/lib/datetime/calendar";
+import { addDays, datesOfMonth } from "@/lib/datetime/calendar";
 import { appDateValue } from "@/lib/datetime/format";
 import type { StaffRoleKey } from "@/lib/departments/catalog";
 import type { FormType } from "@/lib/forms/definitions";
@@ -33,6 +36,11 @@ import {
   getOrganizationChartForUser,
   updatePositionForUser,
 } from "@/lib/organization/queries";
+import {
+  getStaffDocumentsForUser,
+  saveStaffDocumentsForUser,
+} from "@/lib/staff/document-queries";
+import type { StaffDocument } from "@/lib/staff/documents";
 import {
   createStaffForUser,
   createStaffLoginForUser,
@@ -394,6 +402,39 @@ async function loadCompany(ownerId: string) {
     leaveAvailableDays: "",
     officeComments: "",
   });
+
+  // Papers that run out soon, so the reminders have something to show.
+  const paper = async (
+    name: string,
+    kind: StaffDocument["kind"],
+    number: string,
+    inDays: number,
+  ) => {
+    const staffId = staffIds[name]!;
+    const current = await getStaffDocumentsForUser(owner.id, ORG, staffId);
+    await saveStaffDocumentsForUser(
+      owner.id,
+      ORG,
+      staffId,
+      current.map((item) =>
+        item.kind === kind
+          ? { ...item, number, expiresOn: addDays(today, inDays) }
+          : item,
+      ),
+    );
+  };
+  await paper("Mohon", "visa", "784-2019-5512", 12);
+  await paper("Rahim", "emirates_id", "784-1990-1234567-1", 45);
+  await paper("Salim", "passport", "BN0456781", -5);
+  await paper("Hasan", "labour_card", "LC-778120", 240);
+
+  // The public holidays of the year: National Day.
+  for (const day of ["12-02", "12-03"]) {
+    await addHolidayForUser(rameez.userId, ORG, {
+      date: `${today.slice(0, 4)}-${day}`,
+      name: "National Day",
+    });
+  }
 
   // A warning written by an owner, signed by the other owner, and now with
   // Reception to hand over.

@@ -203,6 +203,9 @@ export const organizationSettings = pgTable("organization_settings", {
   addressArabic: text("address_arabic").notNull().default(""),
   poBox: text("po_box").notNull().default(""),
   trn: text("trn").notNull().default(""),
+  /** The working day: when it starts, and how late still counts as on time. */
+  workStartsAt: text("work_starts_at").notNull().default("08:00"),
+  lateAfterMinutes: integer("late_after_minutes").notNull().default(10),
   /**
    * Departments the system offers that this company does not have. They are
    * left off the organisation chart, the home screen and every list to
@@ -630,6 +633,9 @@ export const attendanceRecords = pgTable(
       .references(() => staffMembers.id, { onDelete: "restrict" }),
     workDate: date("work_date", { mode: "string" }).notNull(),
     status: text("status").notNull(),
+    /** When the person came in and left, HH:MM; empty if not noted. */
+    timeIn: text("time_in").notNull().default(""),
+    timeOut: text("time_out").notNull().default(""),
     markedByUserId: uuid("marked_by_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -694,6 +700,66 @@ export const staffNotices = pgTable(
     index("staff_notices_org_idx").on(table.organizationId),
     index("staff_notices_staff_idx").on(table.staffId),
     ...orgMemberRecords("staff_notices"),
+  ],
+);
+
+/**
+ * An employee's papers that run out: passport, visa, Emirates ID, labour
+ * card and the like, with the day each expires. The passport's number is
+ * on the staff record itself; here it has only its expiry.
+ */
+export const staffDocuments = pgTable(
+  "staff_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => staffMembers.id, { onDelete: "cascade" }),
+    /** One of the kinds in src/lib/staff/documents.ts. */
+    kind: text("kind").notNull(),
+    number: text("number").notNull().default(""),
+    expiresOn: date("expires_on", { mode: "string" }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("staff_documents_staff_kind_uidx").on(
+      table.staffId,
+      table.kind,
+    ),
+    index("staff_documents_org_expiry_idx").on(
+      table.organizationId,
+      table.expiresOn,
+    ),
+    ...orgMemberRecords("staff_documents"),
+    allowDelete("staff_documents_member_delete", isOrgMember()),
+  ],
+);
+
+/**
+ * Days the company is closed for a public holiday. Nobody needs a mark on
+ * such a day; it counts as a day off for everyone.
+ */
+export const companyHolidays = pgTable(
+  "company_holidays",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    holidayDate: date("holiday_date", { mode: "string" }).notNull(),
+    name: text("name").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("company_holidays_org_date_uidx").on(
+      table.organizationId,
+      table.holidayDate,
+    ),
+    ...orgMemberRecords("company_holidays"),
+    allowDelete("company_holidays_member_delete", isOrgMember()),
   ],
 );
 

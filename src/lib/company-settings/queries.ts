@@ -61,6 +61,8 @@ export async function getCompanySettingsForUser(
       nameArabic: settings?.nameArabic ?? "",
       logoImage: settings?.logoImage ?? null,
       attendanceSheetNotes: settings?.attendanceSheetNotes ?? "",
+      workStartsAt: settings?.workStartsAt ?? "08:00",
+      lateAfterMinutes: String(settings?.lateAfterMinutes ?? 10),
       address: settings?.address ?? "",
       addressArabic: settings?.addressArabic ?? "",
       poBox: settings?.poBox ?? "",
@@ -119,12 +121,17 @@ export async function saveCompanySettingsForUser(
       .set({ name: companyName, updatedAt: now })
       .where(eq(organizations.id, org.id));
 
+    // Kept as a number; typed and shown as text like the other settings.
+    const stored = {
+      ...settings,
+      lateAfterMinutes: Number(settings.lateAfterMinutes),
+    };
     const [saved] = await tx
       .insert(organizationSettings)
-      .values({ organizationId: org.id, ...settings })
+      .values({ organizationId: org.id, ...stored })
       .onConflictDoUpdate({
         target: organizationSettings.organizationId,
-        set: { ...settings, updatedAt: now },
+        set: { ...stored, updatedAt: now },
       })
       .returning({ logoImage: organizationSettings.logoImage });
 
