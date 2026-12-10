@@ -791,6 +791,14 @@ Env essentials:
 - `DATABASE_URL` — app role (RLS applies)
 - `DATABASE_URL_ADMIN` — migrate / seed
 - `AUTH_SECRET` — session signing
+- `ALLOW_HTTP=true` — only where the system is served over plain http inside an office
+  network; without it the sign-in cookie is kept to https and nobody can stay signed in
+
+**In the client's office** nothing above is typed by hand. The `office-*.cmd` launchers in
+the project folder (code in `scripts/office/`) install, start, back up, restore and update
+the system on one Windows computer that serves the rest of the office; an office install
+has no demo data and no `admin` / `admin`. See [`docs/HANDOVER.md`](docs/HANDOVER.md), and
+[`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) for the screens.
 
 ---
 
