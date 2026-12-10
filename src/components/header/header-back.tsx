@@ -27,7 +27,7 @@ function parentOf(pathname: string): string | null {
 }
 
 /**
- * Back button at the left of the header, on every page that has a parent. A
+ * Back button at the left of the top bar, on every page that has a parent. A
  * page may say where its own list is; otherwise it is one level up.
  */
 export function HeaderBack() {
@@ -44,7 +44,7 @@ export function HeaderBack() {
       prefetch={false}
       aria-label="Back"
       title="Back"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-header-control text-header-fg transition-colors hover:bg-header-control-hover"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f4f5fb] text-slate-600 transition hover:bg-primary-soft hover:text-primary"
     >
       <ArrowLeftIcon className="h-4 w-4" />
     </Link>

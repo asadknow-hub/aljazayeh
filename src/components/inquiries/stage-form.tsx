@@ -175,7 +175,7 @@ function FieldInput({
         className={[
           "col-span-2 flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm font-medium",
           value === "yes"
-            ? "border-blue-300 bg-primary-soft text-slate-900"
+            ? "border-violet-300 bg-primary-soft text-slate-900"
             : "border-slate-200 bg-slate-50 text-slate-800",
           disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer",
         ].join(" ")}

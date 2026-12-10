@@ -7,7 +7,7 @@ import {
 } from "@/lib/notices/types";
 
 const TONE: Record<NoticeStatus, string> = {
-  pending: "bg-blue-50 text-blue-800",
+  pending: "bg-violet-50 text-violet-800",
   rejected: "bg-red-50 text-red-800",
   ready: "bg-amber-50 text-amber-900",
   delivered: "bg-emerald-50 text-emerald-800",

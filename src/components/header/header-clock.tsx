@@ -16,7 +16,7 @@ export function HeaderClock() {
   return (
     <time
       dateTime={now ?? undefined}
-      className="truncate text-xs tabular-nums text-header-muted sm:text-sm"
+      className="rounded-full bg-[#f4f5fb] px-3.5 py-2 text-xs whitespace-nowrap tabular-nums text-slate-600"
       suppressHydrationWarning
     >
       {now ?? "—"}

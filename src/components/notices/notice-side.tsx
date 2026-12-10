@@ -178,7 +178,7 @@ export function NoticeSide({
             </button>
           </form>
         ) : (
-          <section className="card !border-blue-200 !bg-primary-soft p-4">
+          <section className="card !border-violet-200 !bg-primary-soft p-4">
             <h3 className="font-display text-base font-semibold text-slate-900">
               With Reception to hand over
             </h3>

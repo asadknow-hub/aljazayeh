@@ -231,19 +231,13 @@ export function VisitorsPanel({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap">
+        <div className="seg">
           {PERIODS.map((item) => (
             <button
               key={item.key}
               type="button"
               aria-pressed={item.key === period}
               onClick={() => setPeriod(item.key)}
-              className={[
-                "border px-2.5 py-1.5 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
-                item.key === period
-                  ? "border-primary bg-primary text-white"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-              ].join(" ")}
             >
               {item.label}
             </button>
@@ -372,19 +366,14 @@ export function VisitorsPanel({
             </div>
 
             <div className="grid min-h-0 grid-cols-1 gap-3.5 overflow-y-auto px-4 py-4 sm:grid-cols-2 sm:px-5">
-              <div className="flex sm:col-span-2">
+              <div className="seg !flex sm:col-span-2">
                 {VISITOR_KINDS.map((item) => (
                   <button
                     key={item.value}
                     type="button"
                     aria-pressed={item.value === form.kind}
                     onClick={() => set({ kind: item.value })}
-                    className={[
-                      "flex-1 border px-3 py-2 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
-                      item.value === form.kind
-                        ? "border-primary bg-primary text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-                    ].join(" ")}
+                    className="flex-1"
                   >
                     {item.label}
                   </button>

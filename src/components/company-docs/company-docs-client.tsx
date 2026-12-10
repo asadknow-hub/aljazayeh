@@ -23,8 +23,8 @@ function VersionNote({ doc }: { doc: CompanyDocRow }) {
     return <span className="text-xs text-slate-500">As built in</span>;
   }
   return (
-    <span className="text-xs text-blue-800">
-      <span className="chip bg-blue-50 text-blue-800 ring-1 ring-blue-200 ring-inset">
+    <span className="text-xs text-violet-800">
+      <span className="chip bg-violet-50 text-violet-800 ring-1 ring-violet-200 ring-inset">
         Changed
       </span>{" "}
       {formatFriendlyDate(new Date(doc.changedAt!))}

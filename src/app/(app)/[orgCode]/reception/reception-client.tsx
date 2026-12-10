@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AttendancePanel } from "@/app/(app)/[orgCode]/reception/attendance-panel";
 import { DeliveriesPanel } from "@/app/(app)/[orgCode]/reception/deliveries-panel";
@@ -14,6 +14,7 @@ import { usePageTitle } from "@/components/providers/page-title-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { unwrap } from "@/lib/actions/result";
 import { getAttendanceDayAction } from "@/lib/attendance/actions";
+import { useSection } from "@/lib/react/use-section";
 import type { AttendanceDay } from "@/lib/attendance/types";
 import {
   isFormType,
@@ -61,6 +62,8 @@ type ReceptionClientProps = {
   initialSection: ReceptionSection;
 };
 
+const SECTION_KEYS = RECEPTION_SECTIONS.map((item) => item.key);
+
 export function ReceptionClient({
   org,
   staffOptions,
@@ -78,19 +81,21 @@ export function ReceptionClient({
   today,
   initialSection,
 }: ReceptionClientProps) {
-  usePageTitle("Reception");
-  const router = useRouter();
-  const [section, setSection] = useState<ReceptionSection>(initialSection);
+  const [section, selectSection] = useSection<ReceptionSection>(
+    initialSection,
+    SECTION_KEYS,
+  );
+  usePageTitle(
+    `Reception · ${RECEPTION_SECTIONS.find((item) => item.key === section)?.label ?? ""}`,
+  );
 
   /** A day other than today that Attendance was asked to open on. */
-  const [otherDay, setOtherDay] = useState<AttendanceDay | null>(null);
+  const [loadedDay, setLoadedDay] = useState<AttendanceDay | null>(null);
+  // It stays open only while the address still asks for that day: choosing
+  // Attendance in the sidebar is today again.
+  const askedDate = useSearchParams().get("date");
+  const otherDay = loadedDay && loadedDay.date === askedDate ? loadedDay : null;
   const { showToast } = useToast();
-
-  function selectSection(next: ReceptionSection) {
-    setOtherDay(null);
-    setSection(next);
-    router.replace(`/${org.code}/reception?section=${next}`, { scroll: false });
-  }
 
   /** Go to a section; Attendance can be opened on an earlier day. */
   async function open(next: ReceptionSection, date?: string) {
@@ -100,107 +105,81 @@ export function ReceptionClient({
     }
     try {
       const day = await unwrap(getAttendanceDayAction(org.code, date));
-      selectSection("attendance");
-      setOtherDay(day);
+      setLoadedDay(day);
+      selectSection("attendance", { date });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not open that day.");
+      showToast(
+        err instanceof Error ? err.message : "Could not open that day.",
+      );
     }
   }
 
   return (
-    <main className="relative flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 items-start">
-        <aside className="sticky top-12 z-10 flex h-[calc(100dvh-3rem)] w-44 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white sm:w-56">
-          <div className="border-b border-slate-200 px-3 py-3">
-            <p className="truncate font-display text-sm font-semibold text-slate-900">
-              Reception
-            </p>
-            <p className="mt-0.5 truncate text-xs text-slate-500">{org.name}</p>
-          </div>
-          <nav className="flex flex-col gap-0.5 p-2 sm:p-3">
-            {RECEPTION_SECTIONS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => selectSection(item.key)}
-                className={[
-                  "cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                  item.key === section
-                    ? "bg-primary text-white"
-                    : "text-slate-700 hover:bg-slate-100",
-                ].join(" ")}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        <div className="min-w-0 flex-1 p-4 sm:p-6">
-          {section === "today" ? (
-            <TodayPanel
-              orgCode={org.code}
-              today={today}
-              day={initialAttendance}
-              vacations={initialVacations}
-              visitors={initialVisitors}
-              forms={forms}
-              gaps={attendanceGaps}
-              notices={notices}
-              expiringDocuments={expiringDocuments}
-              deliveries={deliveries}
-              onOpen={open}
-            />
-          ) : null}
-          {section === "attendance" ? (
-            <AttendancePanel
-              // Opened on another day, it starts afresh on that day.
-              key={otherDay?.date ?? today}
-              orgCode={org.code}
-              today={today}
-              initialDay={otherDay ?? initialAttendance}
-            />
-          ) : null}
-          {section === "vacation" ? (
-            <LeavePanel
-              orgCode={org.code}
-              today={today}
-              staffOptions={staffOptions}
-              requests={initialVacations}
-              balances={leaveBalances}
-            />
-          ) : null}
-          {section === "visitors" ? (
-            <VisitorsPanel
-              orgCode={org.code}
-              initialVisitors={initialVisitors}
-              staffNames={staffOptions.map((person) => person.fullName)}
-            />
-          ) : null}
-          {section === "deliveries" ? (
-            <DeliveriesPanel
-              orgCode={org.code}
-              initialDeliveries={deliveries}
-              staffNames={staffOptions.map((person) => person.fullName)}
-            />
-          ) : null}
-          {section === "phones" ? <PhoneListPanel contacts={contacts} /> : null}
-          {section === "notices" ? (
-            <NoticesPanel
-              orgCode={org.code}
-              notices={notices}
-              canIssue={canIssueNotice}
-            />
-          ) : null}
-          {isFormType(section) ? (
-            <FormsPanel
-              key={section}
-              orgCode={org.code}
-              formType={section}
-              forms={forms[section] ?? []}
-            />
-          ) : null}
-        </div>
+    <main className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+      <div className="min-w-0">
+        {section === "today" ? (
+          <TodayPanel
+            orgCode={org.code}
+            today={today}
+            day={initialAttendance}
+            vacations={initialVacations}
+            visitors={initialVisitors}
+            forms={forms}
+            gaps={attendanceGaps}
+            notices={notices}
+            expiringDocuments={expiringDocuments}
+            deliveries={deliveries}
+            onOpen={open}
+          />
+        ) : null}
+        {section === "attendance" ? (
+          <AttendancePanel
+            // Opened on another day, it starts afresh on that day.
+            key={otherDay?.date ?? today}
+            orgCode={org.code}
+            today={today}
+            initialDay={otherDay ?? initialAttendance}
+          />
+        ) : null}
+        {section === "vacation" ? (
+          <LeavePanel
+            orgCode={org.code}
+            today={today}
+            staffOptions={staffOptions}
+            requests={initialVacations}
+            balances={leaveBalances}
+          />
+        ) : null}
+        {section === "visitors" ? (
+          <VisitorsPanel
+            orgCode={org.code}
+            initialVisitors={initialVisitors}
+            staffNames={staffOptions.map((person) => person.fullName)}
+          />
+        ) : null}
+        {section === "deliveries" ? (
+          <DeliveriesPanel
+            orgCode={org.code}
+            initialDeliveries={deliveries}
+            staffNames={staffOptions.map((person) => person.fullName)}
+          />
+        ) : null}
+        {section === "phones" ? <PhoneListPanel contacts={contacts} /> : null}
+        {section === "notices" ? (
+          <NoticesPanel
+            orgCode={org.code}
+            notices={notices}
+            canIssue={canIssueNotice}
+          />
+        ) : null}
+        {isFormType(section) ? (
+          <FormsPanel
+            key={section}
+            orgCode={org.code}
+            formType={section}
+            forms={forms[section] ?? []}
+          />
+        ) : null}
       </div>
     </main>
   );

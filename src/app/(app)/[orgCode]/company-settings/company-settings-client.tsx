@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionTabs } from "@/components/ui/section-tabs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
@@ -286,9 +287,20 @@ export function CompanySettingsClient({
   }
 
   return (
-    <main className="relative flex min-h-0 flex-1 flex-col">
-      <div className="pointer-events-none fixed top-14 right-4 z-30 sm:right-6">
-        <div className="pointer-events-auto flex items-center gap-2 border border-slate-200 bg-white px-2 py-1.5 shadow-sm rounded-lg">
+    <main className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+      <div className="sticky top-[calc(var(--shell-top)+0.5rem)] z-20 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SectionTabs
+          label="Sections of the company settings"
+          sections={
+            [
+              { key: "company", label: "Company" },
+              { key: "inquiry-settings", label: "Inquiry Settings" },
+            ] as const
+          }
+          current={section}
+          onSelect={selectSection}
+        />
+        <div className="card flex items-center gap-2 px-2 py-1.5">
           <button
             type="button"
             onClick={onCancel}
@@ -308,44 +320,7 @@ export function CompanySettingsClient({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 items-start">
-        <aside className="sticky top-12 z-10 flex h-[calc(100dvh-3rem)] w-44 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white sm:w-56">
-          <div className="border-b border-slate-200 px-3 py-3">
-            <p className="truncate font-display text-sm font-semibold text-slate-900">
-              Company Settings
-            </p>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
-              {form.organizationCode}
-            </p>
-          </div>
-          <nav className="flex flex-col gap-0.5 p-2 sm:p-3">
-            {(
-              [
-                { key: "company", label: "Company" },
-                { key: "inquiry-settings", label: "Inquiry Settings" },
-              ] as const
-            ).map((item) => {
-              const active = item.key === section;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => selectSection(item.key)}
-                  className={[
-                    "cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    active
-                      ? "bg-primary text-white"
-                      : "text-slate-700 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="min-w-0 flex-1 p-4 sm:p-6">
+      <div className="min-w-0">
           <form
             id="company-settings-form"
             onSubmit={onSubmit}
@@ -600,25 +575,15 @@ export function CompanySettingsClient({
                   </p>
                 </div>
 
-                <div className="overflow-x-auto px-3 py-4 sm:px-5">
-                  <table className="w-full min-w-[44rem] border-collapse border border-[#b4b4b4] text-sm">
+                <div className="overflow-x-auto">
+                  <table className="table min-w-[44rem]">
                     <thead>
-                      <tr className="bg-[#e7e6e6] text-left text-[12px] font-semibold uppercase tracking-wide text-slate-700">
-                        <th className="w-10 border border-[#b4b4b4] px-2 py-2 text-center font-semibold text-slate-500">
-                          #
-                        </th>
-                        <th className="border border-[#b4b4b4] px-3 py-2">
-                          Steps
-                        </th>
-                        <th className="border border-[#b4b4b4] px-3 py-2">
-                          Handled by Department
-                        </th>
-                        <th className="w-36 border border-[#b4b4b4] px-3 py-2 text-center">
-                          Approval Required
-                        </th>
-                        <th className="border border-[#b4b4b4] px-3 py-2">
-                          Approval Required by
-                        </th>
+                      <tr>
+                        <th className="w-12 text-center">#</th>
+                        <th>Steps</th>
+                        <th>Handled by Department</th>
+                        <th className="w-36 text-center">Approval Required</th>
+                        <th>Approval Required by</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -626,27 +591,19 @@ export function CompanySettingsClient({
                         const config = workflow[stage.key];
                         const isLast = index === INQUIRY_STAGES.length - 1;
                         return (
-                          <tr
-                            key={stage.key}
-                            className={
-                              index % 2 === 0 ? "bg-white" : "bg-[#fafafa]"
-                            }
-                          >
-                            <td className="relative overflow-visible border border-[#b4b4b4] px-2 py-3 text-center align-middle">
-                              <span className="relative z-[1] inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-primary bg-white text-[11px] font-bold text-primary shadow-sm">
+                          <tr key={stage.key}>
+                            <td className="relative overflow-visible text-center align-middle">
+                              <span className="bg-primary relative z-[1] inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold text-white">
                                 {index + 1}
                               </span>
                               {!isLast ? (
                                 <span
                                   aria-hidden
-                                  className="pointer-events-none absolute left-1/2 top-[calc(50%+0.95rem)] z-0 flex h-[calc(100%+0.15rem)] w-0 -translate-x-1/2 flex-col items-center"
-                                >
-                                  <span className="w-px grow bg-[#94a3b8]" />
-                                  <span className="-mt-px border-x-[5px] border-t-[7px] border-x-transparent border-t-[#94a3b8]" />
-                                </span>
+                                  className="pointer-events-none absolute top-[calc(50%+0.875rem)] left-1/2 z-0 h-full w-px -translate-x-1/2 bg-violet-200"
+                                />
                               ) : null}
                             </td>
-                            <td className="border border-[#b4b4b4] px-3 py-2.5 align-middle font-medium text-slate-900">
+                            <td className="align-middle font-medium text-slate-900">
                               {stage.label}
                               {isExportOnlyStage(stage.key) ? (
                                 <span className="ml-1.5 text-xs font-normal text-slate-500">
@@ -654,7 +611,7 @@ export function CompanySettingsClient({
                                 </span>
                               ) : null}
                             </td>
-                            <td className="border border-[#b4b4b4] p-0 align-middle">
+                            <td className="align-middle">
                               <select
                                 value={config.departmentKey}
                                 onChange={(event) =>
@@ -663,7 +620,7 @@ export function CompanySettingsClient({
                                       .value as InquiryWorkflowDepartmentKey,
                                   })
                                 }
-                                className="h-full w-full border-0 bg-transparent px-3 py-2.5 text-sm outline-none focus:bg-[#fff8e1]"
+                                className="field w-full"
                               >
                                 {choices.departments.map((dept) => (
                                   <option key={dept.key} value={dept.key}>
@@ -672,7 +629,7 @@ export function CompanySettingsClient({
                                 ))}
                               </select>
                             </td>
-                            <td className="border border-[#b4b4b4] px-3 py-2.5 text-center align-middle">
+                            <td className="text-center align-middle">
                               <input
                                 type="checkbox"
                                 checked={config.approvalRequired}
@@ -686,11 +643,11 @@ export function CompanySettingsClient({
                                       : "",
                                   });
                                 }}
-                                className="h-4 w-4 cursor-pointer accent-header"
+                                className="h-4 w-4 cursor-pointer accent-primary"
                                 aria-label={`Approval required for ${stage.label}`}
                               />
                             </td>
-                            <td className="border border-[#b4b4b4] p-0 align-middle">
+                            <td className="align-middle">
                               <select
                                 value={config.approvalRequiredBy}
                                 disabled={!config.approvalRequired}
@@ -699,7 +656,7 @@ export function CompanySettingsClient({
                                     approvalRequiredBy: event.target.value,
                                   })
                                 }
-                                className="h-full w-full border-0 bg-transparent px-3 py-2.5 text-sm outline-none disabled:cursor-not-allowed disabled:bg-[#f0f0f0] disabled:text-slate-400 focus:bg-[#fff8e1]"
+                                className="field w-full"
                               >
                                 {!config.approvalRequired ? (
                                   <option value="">—</option>
@@ -726,7 +683,6 @@ export function CompanySettingsClient({
               </div>
             ) : null}
           </form>
-        </div>
       </div>
     </main>
   );

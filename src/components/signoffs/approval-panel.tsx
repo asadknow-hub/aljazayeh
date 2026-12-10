@@ -72,7 +72,7 @@ export function ApprovalPanel({
         ? "!border-red-300 !bg-red-50"
         : signoffs.canSign
           ? "!border-amber-300 !bg-amber-50"
-          : "!border-blue-200 !bg-primary-soft";
+          : "!border-violet-200 !bg-primary-soft";
 
   return (
     <>

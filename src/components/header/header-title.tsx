@@ -6,7 +6,7 @@ export function HeaderTitle() {
   const title = useCurrentPageTitle();
 
   return (
-    <h1 className="font-display truncate px-2 text-center text-base font-medium tracking-tight text-header-fg">
+    <h1 className="font-display truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
       {title}
     </h1>
   );

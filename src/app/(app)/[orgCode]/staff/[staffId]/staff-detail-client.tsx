@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionTabs } from "@/components/ui/section-tabs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -273,9 +274,39 @@ export function StaffDetailClient({
   }
 
   return (
-    <main className="relative flex min-h-0 flex-1 flex-col">
-      <div className="pointer-events-none fixed top-14 right-4 z-30 sm:right-6">
-        <div className="pointer-events-auto flex items-center gap-2 border border-slate-200 bg-white px-2 py-1.5 shadow-sm rounded-lg">
+    <main className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+      <div className="card mb-4 flex flex-wrap items-center gap-4 px-5 py-4">
+        <span
+          aria-hidden="true"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft font-display text-base font-semibold text-primary"
+        >
+          {staff.fullName.trim().slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-lg leading-6 font-semibold text-slate-900">
+            {staff.fullName}
+          </p>
+          <p className="mt-0.5 truncate text-sm text-slate-500">
+            {staff.jobTitle || "Staff member"}
+          </p>
+        </div>
+        {staff.employeeCode ? (
+          <span className="chip bg-[#f1f2f8] font-mono text-slate-600">
+            ID {staff.employeeCode}
+          </span>
+        ) : null}
+      </div>
+      <div className="sticky top-[calc(var(--shell-top)+0.5rem)] z-20 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SectionTabs
+          label="Sections of this staff record"
+          sections={STAFF_DETAIL_SECTIONS.map((key) => ({
+            key,
+            label: SECTION_LABELS[key],
+          }))}
+          current={section}
+          onSelect={selectSection}
+        />
+        <div className="card flex items-center gap-2 px-2 py-1.5">
           <button
             type="button"
             onClick={onCancel}
@@ -295,44 +326,7 @@ export function StaffDetailClient({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 items-start">
-        <aside className="sticky top-12 z-10 flex h-[calc(100dvh-3rem)] w-44 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white sm:w-56">
-          <div className="border-b border-slate-200 px-3 py-3">
-            <p className="truncate font-display text-sm font-semibold text-slate-900">
-              {staff.fullName}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
-              {staff.jobTitle || "Staff member"}
-            </p>
-            {staff.employeeCode ? (
-              <p className="mt-1 font-mono text-[11px] text-slate-500">
-                ID {staff.employeeCode}
-              </p>
-            ) : null}
-          </div>
-          <nav className="flex flex-col gap-0.5 p-2 sm:p-3">
-            {STAFF_DETAIL_SECTIONS.map((item) => {
-              const active = item === section;
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => selectSection(item)}
-                  className={[
-                    "cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    active
-                      ? "bg-primary text-white"
-                      : "text-slate-700 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  {SECTION_LABELS[item]}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="min-w-0 flex-1 p-4 sm:p-6">
+      <div className="min-w-0">
           <form
             id="staff-detail-form"
             onSubmit={onSave}
@@ -518,7 +512,7 @@ export function StaffDetailClient({
                             type="checkbox"
                             checked={profile.departmentKeys.includes(role.key)}
                             onChange={() => toggleDepartment(role.key)}
-                            className="accent-header"
+                            className="accent-primary"
                           />
                           <span>{role.label}</span>
                         </label>
@@ -923,7 +917,6 @@ export function StaffDetailClient({
               </div>
             ) : null}
           </form>
-        </div>
       </div>
 
       <ConfirmDeleteDialog

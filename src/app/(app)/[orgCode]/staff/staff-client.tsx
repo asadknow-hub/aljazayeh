@@ -32,6 +32,7 @@ import {
   type ExpiringDocument,
 } from "@/lib/staff/documents";
 import { unwrap } from "@/lib/actions/result";
+import { initialsOf } from "@/lib/text/initials";
 
 type StaffClientProps = {
   org: {
@@ -197,12 +198,10 @@ export function StaffClient({
 
   return (
     <main className="relative flex flex-1 flex-col p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-4 items-center">
         <div>
-          <h2 className="font-display text-lg font-semibold text-slate-900">
-            Staff
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="page-title">Staff</h2>
+          <p className="page-sub">
             Create and manage people for {org.name}, assigned to departments.
           </p>
         </div>
@@ -266,16 +265,16 @@ export function StaffClient({
       ) : null}
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[58rem] border-collapse text-left text-sm">
+        <table className="table min-w-[58rem]">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-[11px] tracking-wide text-slate-500 uppercase">
-              <th className="px-3 py-2 font-medium">Name</th>
-              <th className="px-3 py-2 font-medium">Profession</th>
-              <th className="px-3 py-2 font-medium">Departments</th>
-              <th className="px-3 py-2 font-medium">Salary</th>
-              <th className="px-3 py-2 font-medium">Last salary paid on</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Actions</th>
+            <tr>
+              <th>Name</th>
+              <th>Profession</th>
+              <th>Departments</th>
+              <th>Salary</th>
+              <th>Last salary paid on</th>
+              <th>Status</th>
+              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -283,7 +282,7 @@ export function StaffClient({
               <tr>
                 <td
                   colSpan={7}
-                  className="px-3 py-8 text-center text-sm text-slate-500"
+                  className="py-8 text-center text-sm text-slate-500"
                 >
                   {staff.length === 0
                     ? "No staff yet. Add the first person."
@@ -298,20 +297,32 @@ export function StaffClient({
                   tabIndex={0}
                   onClick={() => openStaff(item)}
                   onKeyDown={(event) => onRowKeyDown(event, item)}
-                  className="cursor-pointer border-b border-slate-100 align-top last:border-b-0 transition hover:bg-slate-50"
+                  className="cursor-pointer align-middle"
                 >
-                  <td className="px-3 py-3">
-                    <p className="font-medium text-slate-900">{item.fullName}</p>
-                    {item.employeeCode ? (
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                        {item.employeeCode}
-                      </p>
-                    ) : null}
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span
+                        aria-hidden
+                        className="bg-primary-soft text-primary-hover flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                      >
+                        {initialsOf(item.fullName)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-900">
+                          {item.fullName}
+                        </p>
+                        {item.employeeCode ? (
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {item.employeeCode}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-3 py-3 text-slate-700">
+                  <td>
                     {item.jobTitle || "—"}
                   </td>
-                  <td className="px-3 py-3">
+                  <td>
                     <div className="flex flex-wrap gap-1">
                       {item.departmentKeys.length === 0 ? (
                         <span className="text-slate-400">—</span>
@@ -319,7 +330,7 @@ export function StaffClient({
                         item.departmentKeys.map((key) => (
                           <span
                             key={key}
-                            className="border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700 rounded-md"
+                            className="chip bg-slate-100 text-slate-700"
                           >
                             {departmentLabel(key)}
                           </span>
@@ -327,21 +338,29 @@ export function StaffClient({
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-3 whitespace-nowrap text-slate-700">
+                  <td className="whitespace-nowrap">
                     {formatStaffSalary(item.salaryAmount, item.salaryCurrency)}
                   </td>
-                  <td className="px-3 py-3 whitespace-nowrap text-slate-700">
+                  <td className="whitespace-nowrap">
                     {item.lastSalaryPaidOn || "—"}
                   </td>
-                  <td className="px-3 py-3 text-slate-700">
-                    {statusLabel(item.status)}
+                  <td>
+                    <span
+                      className={`chip ${
+                        item.status === "active"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {statusLabel(item.status)}
+                    </span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="text-right">
                     <button
                       type="button"
                       onClick={(event) => requestDelete(item, event)}
                       disabled={deletingId === item.id}
-                      className="border border-red-200 bg-white px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-45 rounded-lg"
+                      className="btn btn-danger px-2.5 py-1 text-xs"
                     >
                       {deletingId === item.id ? "Deleting…" : "Delete"}
                     </button>
@@ -603,7 +622,7 @@ export function StaffClient({
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleDepartment(role.key)}
-                              className="accent-header"
+                              className="accent-primary"
                             />
                             <span>{role.label}</span>
                           </label>

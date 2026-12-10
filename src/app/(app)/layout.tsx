@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { AppHeader } from "@/components/header/app-header";
 import { AppProviders } from "@/components/providers/app-providers";
+import { AppShell } from "@/components/shell/app-shell";
 import { getSession } from "@/lib/auth/session";
 import {
   listUserOrganizations,
   userCanCreateOrganizations,
 } from "@/lib/org/queries";
+import { getUserDisplayName } from "@/lib/profile/queries";
+import { listShellCompaniesForUser } from "@/lib/shell/queries";
 
 export const instant = false;
 
@@ -16,10 +18,16 @@ async function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     redirect("/login");
   }
 
-  const [organizations, canCreateOrganizations] = await Promise.all([
+  const [organizations, canCreateOrganizations, display] = await Promise.all([
     listUserOrganizations(session.userId),
     userCanCreateOrganizations(session.userId),
+    getUserDisplayName(session.userId),
   ]);
+  // What the person may open in each company: the sidebar is built from it.
+  const companies = await listShellCompaniesForUser(
+    session.userId,
+    organizations,
+  );
 
   return (
     <AppProviders
@@ -32,8 +40,15 @@ async function AuthenticatedApp({ children }: { children: React.ReactNode }) {
         isDefault: org.isDefault,
       }))}
     >
-      <AppHeader />
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <AppShell
+        user={{
+          name:
+            display?.fullName.trim() || display?.username || session.username,
+        }}
+        companies={companies}
+      >
+        {children}
+      </AppShell>
     </AppProviders>
   );
 }

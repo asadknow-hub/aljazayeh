@@ -1,8 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { usePageTitle } from "@/components/providers/page-title-provider";
+import {
+  useBackTarget,
+  usePageTitle,
+} from "@/components/providers/page-title-provider";
+import { PrinterIcon } from "@/components/ui/icons";
 import {
   ATTENDANCE_GROUPS,
   type AttendanceGroup,
@@ -21,6 +24,7 @@ export function SheetToolbar({
   group: AttendanceGroup;
 }) {
   usePageTitle("Attendance Sheet");
+  useBackTarget(backHref);
   const router = useRouter();
 
   const go = (next: { month?: string; group?: AttendanceGroup }) =>
@@ -31,12 +35,6 @@ export function SheetToolbar({
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
       <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href={backHref}
-          className="btn btn-secondary"
-        >
-          Back
-        </Link>
         <input
           type="month"
           value={month}
@@ -46,18 +44,13 @@ export function SheetToolbar({
           aria-label="Month"
           className="field"
         />
-        <div className="flex">
+        <div className="seg">
           {ATTENDANCE_GROUPS.map((item) => (
             <button
               key={item.key}
               type="button"
+              aria-pressed={item.key === group}
               onClick={() => go({ group: item.key })}
-              className={[
-                "border px-3 py-1.5 text-sm font-medium transition rounded-lg",
-                item.key === group
-                  ? "border-primary bg-primary text-white"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-              ].join(" ")}
             >
               {item.label}
             </button>
@@ -69,6 +62,7 @@ export function SheetToolbar({
         onClick={() => window.print()}
         className="btn btn-primary"
       >
+        <PrinterIcon />
         Print
       </button>
     </div>

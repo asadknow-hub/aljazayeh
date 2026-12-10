@@ -11,6 +11,7 @@ import {
 import { formatFriendlyDateTime } from "@/lib/datetime/format";
 import { workflowDepartmentLabel } from "@/lib/inquiries/stages";
 import type { AssignableStaff, InquiryView } from "@/lib/inquiries/types";
+import { initialsOf } from "@/lib/text/initials";
 
 export type InquirySideActions = {
   addNote: (body: string) => Promise<boolean>;
@@ -97,15 +98,6 @@ function ReasonAction({
       </div>
     </form>
   );
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join("");
 }
 
 /**
@@ -366,7 +358,10 @@ export function ApprovalBanner({
   );
 }
 
-/** Notes, the less common actions and the history of the inquiry. */
+/**
+ * Notes, the less common actions and the history of the inquiry: a row of
+ * boxes under the step being worked on.
+ */
 export function InquiryExtras({
   inquiry,
   pending,
@@ -383,11 +378,9 @@ export function InquiryExtras({
   const firstStep = inquiry.steps[0]?.key === inquiry.currentStage;
 
   return (
-    <div className="flex flex-col gap-4 print:hidden">
-      <section className="card">
-        <h3 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
-          Notes
-        </h3>
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start print:hidden">
+      <section className="card min-w-0 lg:flex-1">
+        <h3 className="card-head card-title">Notes</h3>
         <div className="max-h-56 space-y-3 overflow-y-auto px-4 py-3">
           {inquiry.comments.length === 0 ? (
             <p className="text-sm text-slate-500">
@@ -437,8 +430,8 @@ export function InquiryExtras({
       </section>
 
       {inquiry.canWork || inquiry.canClose ? (
-        <section className="card flex flex-col gap-2 p-4">
-          <h3 className="text-sm font-semibold text-slate-900">Other actions</h3>
+        <section className="card flex flex-col gap-2 p-4 lg:w-72 lg:flex-none">
+          <h3 className="card-title">Other actions</h3>
           {inquiry.canWork && !firstStep ? (
             <ReasonAction
               label="Send back to the previous step"
@@ -477,11 +470,9 @@ export function InquiryExtras({
         </section>
       ) : null}
 
-      <section className="card">
-        <h3 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900">
-          History
-        </h3>
-        <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+      <section className="card min-w-0 lg:flex-1">
+        <h3 className="card-head card-title">History</h3>
+        <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
           {[...inquiry.activityLogs].reverse().map((item) => (
             <li key={item.id} className="px-4 py-2.5">
               <p className="text-sm font-medium text-slate-900">{item.label}</p>

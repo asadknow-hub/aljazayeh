@@ -334,7 +334,7 @@ export function LeaveEditor({
               <span className="flex flex-col leading-tight">
                 <span>{pending ? "Sending…" : "Send for Approval"}</span>
                 {approver ? (
-                  <span className="text-xs font-normal text-blue-100">
+                  <span className="text-xs font-normal text-violet-100">
                     Goes to {approver.expectedName || approver.label}
                   </span>
                 ) : null}

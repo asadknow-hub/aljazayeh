@@ -212,19 +212,13 @@ export function LeavePanel({
         </section>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="seg mt-4">
         {FILTERS.map((item) => (
           <button
             key={item.key}
             type="button"
             aria-pressed={filter === item.key}
             onClick={() => setFilter(item.key)}
-            className={[
-              "rounded-lg border px-3 py-1.5 text-sm font-medium transition",
-              filter === item.key
-                ? "border-primary bg-primary text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-            ].join(" ")}
           >
             {item.label}
           </button>
@@ -238,9 +232,9 @@ export function LeavePanel({
               Nobody on the staff list yet.
             </p>
           ) : (
-            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+            <table className="table min-w-[36rem]">
               <thead>
-                <tr className="border-b border-slate-200 text-xs tracking-wide text-slate-500 uppercase">
+                <tr>
                   <th className="px-4 py-2.5 font-semibold sm:px-5">
                     Employee
                   </th>
