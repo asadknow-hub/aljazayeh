@@ -141,8 +141,9 @@ it was just before is saved first (a file ending in `before-restore`), so it can
   on the office network. That is normal for a system that never leaves the office, but it means
   it must not be opened to the internet as it is. Reaching it from outside needs `https` and a
   proper setup first.
-- **The files named `office-…` are for the office's serving computer.** `start-windows` is the
-  developer's own launcher: it loads sample data and must not be used in the office.
+- **Only the files named `office-…` are used on the office's serving computer.** The
+  developer's own launcher (`start-windows`) is left out of the office pack: it loads sample
+  data and must never be run on the office computer.
 - **Tested how:** installing, starting, signing in from another address, backing up, restoring
   and updating were each run from start to finish on a test machine. The small Windows files
   that launch them (`office-….cmd`) could not be run on Windows before handover, so do the
