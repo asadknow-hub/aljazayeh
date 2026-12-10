@@ -48,7 +48,11 @@ function CodeStatusIcon({ unique }: { unique: boolean }) {
       stroke="currentColor"
       strokeWidth="2.5"
     >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M6 6l12 12M18 6L6 18"
+      />
     </svg>
   );
 }
@@ -186,52 +190,41 @@ function AddCompanyForm({ onClose }: Pick<AddCompanyDialogProps, "onClose">) {
         aria-labelledby={titleId}
         className="card relative z-10 w-full max-w-md shadow-lg"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
-          <h2 id={titleId} className="text-sm font-semibold text-slate-900">
+        <div className="card-head">
+          <h2 id={titleId} className="card-title">
             Add company
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-2 py-1 text-xs text-slate-500 hover:text-slate-800"
-          >
-            Close
-          </button>
         </div>
 
-        <form onSubmit={onSubmit} className="flex flex-col gap-3 p-3">
-          <p className="text-xs leading-5 text-slate-500">
-            Companies are organizations — the canonical tenant for departments,
-            teams, ops, accounts, quotations, and invoices.
+        <form onSubmit={onSubmit} className="flex flex-col gap-4 p-5">
+          <p className="text-sm text-slate-600">
+            Each company has its own staff, departments, papers and numbers. Its
+            details, logo and letterhead are filled in afterwards under Company
+            Settings.
           </p>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-slate-700">
-              Company name
-            </span>
+            <span className="field-label">Company name</span>
             <input
               ref={nameRef}
               value={name}
               onChange={(event) => onNameChange(event.target.value)}
-              className="h-9 border border-slate-300 bg-white px-2 text-sm text-slate-950 outline-none focus:border-slate-500 rounded-lg"
-              placeholder="e.g. AlJazayeh Trading"
+              className="field"
+              placeholder="As on the trade licence"
               required
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-slate-700">Code</span>
+            <span className="field-label">
+              Short code, used in the address of its pages
+            </span>
             <div className="relative">
               <input
                 value={code}
                 onChange={(event) => onCodeChange(event.target.value)}
-                className={[
-                  "h-9 w-full border bg-white py-0 pr-9 pl-2 text-sm tracking-wide text-slate-950 outline-none rounded-lg",
-                  showCodeStatus && (!codeFormatOk || codeReserved || !codeAvailable)
-                    ? "border-red-500 focus:border-red-600"
-                    : "border-slate-300 focus:border-slate-500",
-                ].join(" ")}
-                placeholder="Auto from name"
+                className="field w-full !pr-9"
+                placeholder="Made from the name"
                 maxLength={ORG_CODE_MAX_LENGTH}
                 required
                 aria-invalid={
@@ -253,11 +246,13 @@ function AddCompanyForm({ onClose }: Pick<AddCompanyDialogProps, "onClose">) {
               </span>
             ) : null}
             {showCodeStatus && codeFormatOk && codeReserved ? (
-              <span className="text-[11px] text-red-600">
-                Code is reserved
-              </span>
+              <span className="text-[11px] text-red-600">Code is reserved</span>
             ) : null}
-            {showCodeStatus && codeFormatOk && !codeReserved && !codeAvailable && !checkingCode ? (
+            {showCodeStatus &&
+            codeFormatOk &&
+            !codeReserved &&
+            !codeAvailable &&
+            !checkingCode ? (
               <span className="text-[11px] text-red-600">
                 Code already exists
               </span>
@@ -270,18 +265,18 @@ function AddCompanyForm({ onClose }: Pick<AddCompanyDialogProps, "onClose">) {
             </p>
           ) : null}
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="h-8 px-3 text-xs text-slate-600 hover:text-slate-900"
+              className="btn btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
-              className="btn btn-primary btn-sm h-8 hover:bg-primary-hover-hover"
+              className="btn btn-primary"
             >
               {pending ? "Saving…" : "Add company"}
             </button>

@@ -113,7 +113,7 @@ All rules are in [`src/lib/access/access.ts`](src/lib/access/access.ts).
 | Assigning an inquiry | Owning department, Administrator, Management |
 | Approving a stage | Whoever Inquiry Settings names: any owner, or the holder of one position on the chart |
 
-The company home only shows the tiles a person can open; other pages return 404 for them.
+The sidebar and the dashboard only show the pages a person can open; other pages return 404 for them.
 
 ### 4.3 Creating a company
 
@@ -135,25 +135,51 @@ password under Account.
 
 ---
 
-## 5. Company home & departments
+## 5. The frame, the dashboard & departments
 
-After selecting a company, the home screen is **Select Department** with tiles:
+Every signed-in page sits in the same frame:
 
-| Tile | Path | Status |
+- **Sidebar (left).** The company at the top (with several companies it switches between
+  them), then **Dashboard**, the **Departments** a person may open and the **Company** pages.
+  A department with more than one section (Reception, Admin, Accounts, Engineering) opens to
+  show its sections; choosing one changes the address to `?section=…`, so a section can be
+  bookmarked and the browser's back button works. On a phone the sidebar is a drawer opened
+  from the menu button.
+- **Top bar.** Menu button, back to the list a page belongs to, the page's title, the clock,
+  the **bell** (what is waiting for this person, the same list as My Tasks) and the person's
+  name and role with **Account** and **Sign out**.
+- Nothing of the frame is printed.
+
+The company's home (`/{code}`) is the **Dashboard**. It only shows what the person may see:
+
+- a greeting with how many things are waiting, and figures at a glance (waiting for you, open
+  jobs and their quoted value, completed this month; for Reception: in today, on leave today,
+  documents running out);
+- **My Tasks**: jobs assigned to the person, jobs waiting in their department for someone to
+  take, papers waiting for their signature, notices ready to hand over;
+- for those who see jobs: jobs opened and completed by month, and open jobs by step;
+- for Reception: attendance this month;
+- the latest activity (All Logs) and shortcuts to every page the person may open.
+
+| Page | Path | Sections |
 | --- | --- | --- |
-| Staff | `/{code}/staff` | Built |
-| Accounts | `/{code}/accounts` | Built (Inquiries, Petty cash) |
-| Reception | `/{code}/reception` | Built (Attendance, Vacation, Visitors) |
-| Sales | `/{code}/sales` | Built (Inquiries) |
-| Engineering Department | `/{code}/engineering` | Built (Inquiries, Material requests) |
-| Admin | `/{code}/admin` | Built (all Inquiries, Verbal work approvals) |
-| Organization | `/{code}/organization` | Built (owners, departments, positions; drives signatures and approvals) |
-| Company Docs | `/{code}/company-docs` | Built (every paper, where it is used, changing it) |
-| All Logs | `/{code}/all-logs` | Built |
-| Company Settings | `/{code}/company-settings` | Built |
+| Staff | `/{code}/staff` | — |
+| Accounts | `/{code}/accounts` | Inquiries, Petty cash, Bank accounts |
+| Reception | `/{code}/reception` | Today, Attendance, Vacation, Visitors, Courier & documents, the forms Reception raises, Notices & warnings, Phone list |
+| Sales | `/{code}/sales` | Inquiries |
+| Engineering Department | `/{code}/engineering` | Inquiries, Material requests |
+| Admin | `/{code}/admin` | all Inquiries, Verbal work approvals |
+| Organization | `/{code}/organization` | owners, departments, positions; drives signatures and approvals |
+| Company Docs | `/{code}/company-docs` | every paper, where it is used, changing it |
+| All Logs | `/{code}/all-logs` | — |
+| Company Settings | `/{code}/company-settings` | Company, Inquiry Settings |
 
-Each person sees only the tiles they may open. Below them, **My Tasks** lists the documents
-waiting for that person's signature.
+Each person sees only the pages they may open; the others are not in their sidebar and return
+404 if typed in.
+
+The look is defined once in `src/app/globals.css` (colours, `.btn`, `.card`, `.field`, `.seg`
+for a row of choices, `.table`, `.page-title`); screens use those instead of styling
+themselves, so a change there changes every screen.
 
 Staff can also be tagged with assignable roles that are **not** home tiles: `management`, `workers` (plus the operational departments).
 
@@ -489,6 +515,9 @@ step 9 and the Receipt Voucher as step 10.
 
 #### Working a step
 
+- The steps run across the top of the job, each with its department and its person. Under
+  them, the step on view: what is filled in on the left, the paper it produces on the right.
+  Notes, the less common actions and the history are below.
 - Each step is handled by the department chosen in Inquiry Settings.
 - Nothing can be done on a step until someone from that department is
   assigned to it.
@@ -762,6 +791,14 @@ Env essentials:
 - `DATABASE_URL` — app role (RLS applies)
 - `DATABASE_URL_ADMIN` — migrate / seed
 - `AUTH_SECRET` — session signing
+- `ALLOW_HTTP=true` — only where the system is served over plain http inside an office
+  network; without it the sign-in cookie is kept to https and nobody can stay signed in
+
+**In the client's office** nothing above is typed by hand. The `office-*.cmd` launchers in
+the project folder (code in `scripts/office/`) install, start, back up, restore and update
+the system on one Windows computer that serves the rest of the office; an office install
+has no demo data and no `admin` / `admin`. See [`docs/HANDOVER.md`](docs/HANDOVER.md), and
+[`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) for the screens.
 
 ---
 

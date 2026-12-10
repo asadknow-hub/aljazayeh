@@ -27,8 +27,6 @@ const COLUMNS = [
   "Done by",
 ] as const;
 
-const cell = "border-b border-r border-slate-200 px-3 py-2";
-
 /**
  * Everything that was done in the company, newest first: staff records,
  * attendance corrections, leave, visitors and the signed forms, each with
@@ -57,12 +55,10 @@ export function AllLogsClient({ org, initialLogs }: AllLogsClientProps) {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="page-head mb-4 items-end">
         <div className="min-w-0">
-          <h2 className="font-display text-xl font-semibold text-slate-900">
-            All Logs
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="page-title">All Logs</h2>
+          <p className="page-sub">
             What was done in {org.name}, by whom and when: staff records,
             attendance corrections, leave, visitors, courier and documents,
             forms and notices.
@@ -92,17 +88,12 @@ export function AllLogsClient({ org, initialLogs }: AllLogsClientProps) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-slate-400 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]">
-        <table className="w-full min-w-[72rem] border-collapse text-left text-[13px]">
+      <div className="card min-h-0 flex-1 overflow-auto">
+        <table className="table min-w-[72rem] text-[13px]">
           <thead className="sticky top-0 z-10">
-            <tr className="bg-slate-100">
+            <tr>
               {COLUMNS.map((column) => (
-                <th
-                  key={column}
-                  className="border-r border-b border-slate-300 px-3 py-2 font-semibold text-slate-800 last:border-r-0"
-                >
-                  {column}
-                </th>
+                <th key={column}>{column}</th>
               ))}
             </tr>
           </thead>
@@ -111,7 +102,7 @@ export function AllLogsClient({ org, initialLogs }: AllLogsClientProps) {
               <tr>
                 <td
                   colSpan={COLUMNS.length}
-                  className="border-b border-slate-200 px-3 py-8 text-center text-sm text-slate-500"
+                  className="py-8 text-center text-sm text-slate-500"
                 >
                   {initialLogs.length === 0
                     ? "No activity logged yet."
@@ -119,15 +110,12 @@ export function AllLogsClient({ org, initialLogs }: AllLogsClientProps) {
                 </td>
               </tr>
             ) : (
-              logs.map((item, index) => (
-                <tr
-                  key={item.id}
-                  className={index % 2 === 0 ? "bg-white" : "bg-slate-50/80"}
-                >
-                  <td className={`${cell} whitespace-nowrap text-slate-700`}>
+              logs.map((item) => (
+                <tr key={item.id} className="align-top">
+                  <td className="whitespace-nowrap">
                     {formatFriendlyDateTime(new Date(item.occurredAt))}
                   </td>
-                  <td className={`${cell} whitespace-nowrap text-slate-900`}>
+                  <td className="whitespace-nowrap text-slate-900">
                     {item.staffName ? (
                       <>
                         <span className="font-medium">{item.staffName}</span>
@@ -142,29 +130,25 @@ export function AllLogsClient({ org, initialLogs }: AllLogsClientProps) {
                       "—"
                     )}
                   </td>
-                  <td className={`${cell} whitespace-nowrap text-slate-700`}>
+                  <td className="whitespace-nowrap">
                     {activityCategoryLabel(item.category)}
                   </td>
-                  <td
-                    className={`${cell} whitespace-nowrap text-slate-700 capitalize`}
-                  >
+                  <td className="whitespace-nowrap capitalize">
                     {item.action.replaceAll("_", " ")}
                   </td>
-                  <td className={`${cell} text-slate-800`}>{item.summary}</td>
-                  <td className={`${cell} max-w-[20rem] text-slate-600`}>
+                  <td className="min-w-[14rem] text-slate-800">
+                    {item.summary}
+                  </td>
+                  <td className="max-w-[22rem] min-w-[14rem] text-slate-600">
                     {item.details || "—"}
                   </td>
-                  <td
-                    className={`${cell} whitespace-nowrap text-slate-700 capitalize`}
-                  >
+                  <td className="whitespace-nowrap capitalize">
                     {item.status ? item.status.replaceAll("_", " ") : "—"}
                   </td>
-                  <td className={`${cell} whitespace-nowrap text-slate-700`}>
+                  <td className="whitespace-nowrap">
                     {activityDayCountLabel(item.dayCount)}
                   </td>
-                  <td className="border-b border-slate-200 px-3 py-2 whitespace-nowrap text-slate-700">
-                    {item.actorName || "—"}
-                  </td>
+                  <td className="whitespace-nowrap">{item.actorName || "—"}</td>
                 </tr>
               ))
             )}

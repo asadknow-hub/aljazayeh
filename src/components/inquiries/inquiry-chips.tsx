@@ -21,7 +21,7 @@ export function DepartmentChip({
 }
 
 const STATUS_CHIPS: Record<InquiryStatus, { label: string; chip: string }> = {
-  open: { label: "Open", chip: "bg-blue-50 text-blue-800 ring-blue-200" },
+  open: { label: "Open", chip: "bg-violet-50 text-violet-800 ring-violet-200" },
   completed: {
     label: "Completed",
     chip: "bg-emerald-50 text-emerald-800 ring-emerald-200",

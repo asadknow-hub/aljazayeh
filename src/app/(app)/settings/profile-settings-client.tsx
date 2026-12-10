@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionTabs } from "@/components/ui/section-tabs";
 import { useRouter } from "next/navigation";
 import {
   useMemo,
@@ -275,9 +276,18 @@ export function ProfileSettingsClient({
   }
 
   return (
-    <main className="relative flex min-h-0 flex-1 flex-col">
-      <div className="pointer-events-none fixed top-14 right-4 z-30 sm:right-6">
-        <div className="pointer-events-auto flex items-center gap-2 border border-slate-200 bg-white px-2 py-1.5 shadow-sm rounded-lg">
+    <main className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+      <div className="sticky top-[calc(var(--shell-top)+0.5rem)] z-20 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SectionTabs
+          label="Sections of your account"
+          sections={PROFILE_SECTION_META.map((item) => ({
+            key: item.id,
+            label: item.label,
+          }))}
+          current={section}
+          onSelect={selectSection}
+        />
+        <div className="card flex items-center gap-2 px-2 py-1.5">
           <button
             type="button"
             onClick={onCancel}
@@ -297,31 +307,7 @@ export function ProfileSettingsClient({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 items-start">
-        <aside className="sticky top-12 z-10 flex h-[calc(100dvh-3rem)] w-44 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white sm:w-56">
-          <nav className="flex flex-col gap-0.5 p-2 sm:p-3">
-            {PROFILE_SECTION_META.map((item) => {
-              const active = item.id === section;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectSection(item.id)}
-                  className={[
-                    "cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    active
-                      ? "bg-primary text-white"
-                      : "text-slate-700 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="min-w-0 flex-1 p-4 sm:p-6">
+      <div className="min-w-0">
           <form
             id="profile-settings-form"
             onSubmit={onSave}
@@ -435,9 +421,9 @@ export function ProfileSettingsClient({
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+                    <table className="table min-w-[36rem]">
                       <thead>
-                        <tr className="border-b border-slate-200 text-[11px] tracking-wide text-slate-500 uppercase">
+                        <tr>
                           <th className="px-2 py-2 font-medium">When</th>
                           <th className="px-2 py-2 font-medium">IP</th>
                           <th className="px-2 py-2 font-medium">Device</th>
@@ -692,7 +678,6 @@ export function ProfileSettingsClient({
               </div>
             ) : null}
           </form>
-        </div>
       </div>
     </main>
   );

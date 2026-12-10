@@ -30,7 +30,12 @@ export async function setSession(user: SessionUser): Promise<void> {
   store.set(SESSION_COOKIE, encodeSession(user, Date.now()), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // Only ever sent over https, unless the office opens the system over
+    // plain http on its own network (ALLOW_HTTP=true in .env.local): a
+    // browser would otherwise drop the cookie and nobody could sign in.
+    secure:
+      process.env.NODE_ENV === "production" &&
+      process.env.ALLOW_HTTP !== "true",
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,
   });

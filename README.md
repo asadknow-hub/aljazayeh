@@ -51,6 +51,27 @@ if it is not there yet, starts the system and opens the browser.
 Development login: `admin` / `admin` (the owner). In production, set `OWNER_USERNAME` and
 `OWNER_PASSWORD` before seeding; `admin` / `admin` is refused there.
 
+## Running it in the office
+
+One Windows computer serves the system to the office network. The files named `office-…` set it
+up and look after it there, without sample data and without the development login:
+
+| Double-click | What it does |
+| --- | --- |
+| `office-install` | Installs, creates the database and `.env.local`, creates the owner's login, builds. Safe to run again. |
+| `office-start` | Starts the built system for the whole network and shows the address the other computers open. |
+| `office-backup` | Saves everything into one file under `backups/`. Can be scheduled daily. |
+| `office-restore` | Puts a chosen backup back, after saving the present state. |
+| `office-update` | Backup, new version (git pull where there is a clone), database update, build. |
+| `office-owner-password` | Sets a new password for the owner's login. |
+
+Each is a one-line launcher for a script in `scripts/office/`, which also runs on Linux and
+macOS (`node scripts/office/install.mjs`). The office opens the system over plain `http`, so the
+installer writes `ALLOW_HTTP=true`; leave that out wherever the system sits behind `https`.
+
+Step-by-step instructions for the office: **[docs/HANDOVER.md](docs/HANDOVER.md)**. How to use
+the system: **[docs/USER-GUIDE.md](docs/USER-GUIDE.md)**.
+
 ## Canonical model
 
 ```text

@@ -156,7 +156,7 @@ function FieldSetting({
             onChange={(event) =>
               onChange({ ...value, asked: event.target.checked })
             }
-            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-blue-600"
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-violet-600"
           />
         )}
         <span className="min-w-0">
@@ -188,7 +188,7 @@ function FieldSetting({
                 onChange={(event) =>
                   onChange({ ...value, required: event.target.checked })
                 }
-                className="h-4 w-4 cursor-pointer accent-blue-600"
+                className="h-4 w-4 cursor-pointer accent-violet-600"
               />
               Must be filled in before the step moves on
             </label>
@@ -263,7 +263,7 @@ function DetailsPreview({
   const [values, setValues] = useState(answers);
   return (
     <div className="card mx-auto w-full max-w-2xl p-5">
-      <p className="mb-4 rounded-lg bg-primary-soft px-3 py-2 text-sm text-blue-900">
+      <p className="mb-4 rounded-lg bg-primary-soft px-3 py-2 text-sm text-violet-900">
         This is how staff are asked for these details. Nothing typed here is
         saved.
       </p>
@@ -395,7 +395,7 @@ export function CompanyDocEditor({
                 {doc.name}
               </h2>
               <span
-                className={`chip ring-1 ring-inset ${doc.version === 0 ? "bg-slate-100 text-slate-700 ring-slate-300" : "bg-blue-50 text-blue-800 ring-blue-200"}`}
+                className={`chip ring-1 ring-inset ${doc.version === 0 ? "bg-slate-100 text-slate-700 ring-slate-300" : "bg-violet-50 text-violet-800 ring-violet-200"}`}
               >
                 {doc.version === 0 ? "As built in" : `Version ${doc.version}`}
               </span>

@@ -37,7 +37,7 @@ export function DocumentSplit({
             : "xl:grid-cols-[24rem_minmax(0,1fr)]",
         ].join(" ")}
       >
-        <aside className="flex flex-col gap-4 xl:sticky xl:top-16 xl:self-start print:hidden">
+        <aside className="flex flex-col gap-4 xl:sticky xl:top-[calc(var(--shell-top)+1.5rem)] xl:self-start print:hidden">
           {side}
         </aside>
         <div className="min-w-0">

@@ -218,10 +218,12 @@ function missingFrom(
   draft: InquiryStageInput,
   template: StepTemplate,
 ): { key: string; on: string }[] {
-  const missing = missingStageFields(stage, draft.fields, template).map((field) => ({
-    key: field.key,
-    on: field.on,
-  }));
+  const missing = missingStageFields(stage, draft.fields, template).map(
+    (field) => ({
+      key: field.key,
+      on: field.on,
+    }),
+  );
   const mode = STAGE_DEFINITIONS[stage].items;
   const paper = mainDocument(stage)?.key ?? STEP_FORM;
 
@@ -234,7 +236,10 @@ function missingFrom(
   if (mode === "delivery") {
     draft.lineItems.forEach((item, index) => {
       if (!item.deliveredQuantity) {
-        missing.push({ key: itemFillKey(index, "deliveredQuantity"), on: paper });
+        missing.push({
+          key: itemFillKey(index, "deliveredQuantity"),
+          on: paper,
+        });
       }
     });
   }
@@ -592,11 +597,23 @@ export function InquiryDetailClient({
       ? []
       : [
           ...(step.documentNumber
-            ? [{ key: step.key as string, label: step.label, number: step.documentNumber }]
+            ? [
+                {
+                  key: step.key as string,
+                  label: step.label,
+                  number: step.documentNumber,
+                },
+              ]
             : []),
           ...documentsInUse(step.key, step.fields).flatMap((doc) =>
             step.documentNumbers[doc.key]
-              ? [{ key: doc.key, label: doc.title, number: step.documentNumbers[doc.key]! }]
+              ? [
+                  {
+                    key: doc.key,
+                    label: doc.title,
+                    number: step.documentNumbers[doc.key]!,
+                  },
+                ]
               : [],
           ),
         ],
@@ -610,7 +627,7 @@ export function InquiryDetailClient({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="chip bg-slate-900 text-white">
+              <span className="chip bg-primary text-white">
                 {inquiry.number}
               </span>
               <StatusChip status={inquiry.status} />
@@ -679,244 +696,222 @@ export function InquiryDetailClient({
         ) : null}
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-start print:block">
-        <div className="flex w-full shrink-0 flex-col gap-4 lg:w-72 print:hidden">
-          <InquiryStepper
-            steps={inquiry.steps}
-            viewing={viewedStep.key}
-            assignable={assignable}
-            pending={pending}
-            onSelect={setViewing}
-            onPlan={plan}
-          />
-          <InquiryExtras
-            key={`${inquiry.currentStage}-${inquiry.status}`}
-            inquiry={inquiry}
-            pending={pending}
-            actions={sideActions}
-          />
-        </div>
+      <InquiryStepper
+        steps={inquiry.steps}
+        viewing={viewedStep.key}
+        assignable={assignable}
+        pending={pending}
+        onSelect={setViewing}
+        onPlan={plan}
+      />
 
-        <div className="flex min-w-0 flex-1 flex-col gap-4 print:block">
-          <form
-            onSubmit={(event: FormEvent) => {
-              event.preventDefault();
-              void save(false);
-            }}
-            className="card min-w-0"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-slate-200 px-4 py-4 sm:px-5 print:hidden">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                    Step {viewedStep.number} of {inquiry.steps.length}
-                  </span>
-                  <DepartmentChip department={viewedStep.departmentKey} />
-                </div>
-                <h3 className="mt-1.5 font-display text-lg font-semibold text-slate-900">
-                  {viewedStep.label}
-                </h3>
-                <p className="mt-0.5 max-w-2xl text-sm text-slate-600">
-                  {definition.purpose}
+      <div className="flex min-w-0 flex-col gap-4 print:block">
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void save(false);
+          }}
+          className="card min-w-0"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-slate-200 px-4 py-4 sm:px-5 print:hidden">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  Step {viewedStep.number} of {inquiry.steps.length}
+                </span>
+                <DepartmentChip department={viewedStep.departmentKey} />
+              </div>
+              <h3 className="mt-1.5 font-display text-lg font-semibold text-slate-900">
+                {viewedStep.label}
+              </h3>
+              <p className="mt-0.5 max-w-2xl text-sm text-slate-600">
+                {definition.purpose}
+              </p>
+            </div>
+            {stepNumber ? (
+              <div className="bg-primary-soft text-primary-hover rounded-xl px-4 py-2 text-right">
+                <p className="text-[11px] font-medium tracking-wide text-violet-500 uppercase">
+                  {viewedStep.label} No.
+                </p>
+                <p className="font-display text-base font-semibold tabular-nums">
+                  {stepNumber}
                 </p>
               </div>
-              {stepNumber ? (
-                <div className="rounded-lg bg-slate-900 px-4 py-2 text-right text-white">
-                  <p className="text-[11px] font-medium tracking-wide text-slate-300 uppercase">
-                    {viewedStep.label} No.
-                  </p>
-                  <p className="font-display text-base font-semibold tabular-nums">
-                    {stepNumber}
-                  </p>
-                </div>
-              ) : null}
-            </div>
+            ) : null}
+          </div>
 
-            {viewingCurrent && inquiry.status === "open" ? (
-              <ApprovalBanner
-                inquiry={inquiry}
-                approver={approver}
-                pending={pending}
-                onApprove={approve}
-                onReopen={reopenStep}
-              />
-            ) : null}
-            {viewedStep.state === "done" ? (
-              <p className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 sm:px-5 print:hidden">
-                <CheckIcon className="h-4 w-4 text-emerald-600" />
-                Done
-                {viewedStep.completedByName
-                  ? ` by ${viewedStep.completedByName}`
-                  : ""}
-                {viewedStep.completedAt
-                  ? ` · ${formatFriendlyDateTime(new Date(viewedStep.completedAt))}`
-                  : ""}
-              </p>
-            ) : null}
-            {viewingCurrent &&
-            inquiry.status === "open" &&
-            !editable &&
-            !heldForApproval ? (
-              <p className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-5 print:hidden">
-                <LockIcon className="h-4 w-4 text-amber-600" />
-                {inquiry.canWork
-                  ? "Assign someone above to start working on this step."
-                  : `View only. This step is handled by ${workflowDepartmentLabel(inquiry.owningDepartmentKey)}.`}
-              </p>
-            ) : null}
+          {viewingCurrent && inquiry.status === "open" ? (
+            <ApprovalBanner
+              inquiry={inquiry}
+              approver={approver}
+              pending={pending}
+              onApprove={approve}
+              onReopen={reopenStep}
+            />
+          ) : null}
+          {viewedStep.state === "done" ? (
+            <p className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 sm:px-5 print:hidden">
+              <CheckIcon className="h-4 w-4 text-emerald-600" />
+              Done
+              {viewedStep.completedByName
+                ? ` by ${viewedStep.completedByName}`
+                : ""}
+              {viewedStep.completedAt
+                ? ` · ${formatFriendlyDateTime(new Date(viewedStep.completedAt))}`
+                : ""}
+            </p>
+          ) : null}
+          {viewingCurrent &&
+          inquiry.status === "open" &&
+          !editable &&
+          !heldForApproval ? (
+            <p className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-5 print:hidden">
+              <LockIcon className="h-4 w-4 text-amber-600" />
+              {inquiry.canWork
+                ? "Assign someone above to start working on this step."
+                : `View only. This step is handled by ${workflowDepartmentLabel(inquiry.owningDepartmentKey)}.`}
+            </p>
+          ) : null}
 
-            <div
-              className={[
-                "grid gap-6 px-4 py-5 sm:px-5 print:block print:p-0",
-                // Filling in: the form on the left, the paper on the right.
-                (paper || uploadedPaper) && editable
-                  ? "xl:grid-cols-[minmax(19rem,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(21rem,26rem)_minmax(0,1fr)]"
-                  : "",
-              ].join(" ")}
-            >
-              {editable ? (
-                <div className="flex min-w-0 flex-col gap-5 print:hidden">
-                  {paper && viewedStep.key !== "lpo" ? (
-                    <p className="rounded-lg bg-primary-soft px-3 py-2 text-sm text-blue-900">
-                      Fill in here. The {paper.title} beside it fills in as you
-                      type; everything else on it comes from the earlier steps.
-                    </p>
-                  ) : null}
-                  {hasFields(viewedStep.key, STEP_FORM, viewedStep.template) ? (
-                    <StageFields
+          <div
+            className={[
+              "grid gap-6 px-4 py-5 sm:px-5 print:block print:p-0",
+              // Filling in: the form on the left, the paper on the right.
+              (paper || uploadedPaper) && editable
+                ? "xl:grid-cols-[minmax(19rem,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(21rem,26rem)_minmax(0,1fr)]"
+                : "",
+            ].join(" ")}
+          >
+            {editable ? (
+              <div className="flex min-w-0 flex-col gap-5 print:hidden">
+                {paper && viewedStep.key !== "lpo" ? (
+                  <p className="rounded-lg bg-primary-soft px-3 py-2 text-sm text-violet-900">
+                    Fill in here. The {paper.title} beside it fills in as you
+                    type; everything else on it comes from the earlier steps.
+                  </p>
+                ) : null}
+                {hasFields(viewedStep.key, STEP_FORM, viewedStep.template) ? (
+                  <StageFields
+                    stage={viewedStep.key}
+                    template={viewedStep.template}
+                    values={draft.fields}
+                    disabled={pending}
+                    invalid={invalid}
+                    narrow={Boolean(paper || uploadedPaper)}
+                    files={files}
+                    onChange={setFields}
+                  />
+                ) : null}
+                {definition.items === "entry" ? (
+                  <InquiryItems
+                    items={draft.lineItems}
+                    disabled={pending}
+                    onChange={(lineItems) => setDraft({ ...draft, lineItems })}
+                  />
+                ) : null}
+                {paper ? (
+                  <>
+                    {hasFields(
+                      viewedStep.key,
+                      paper.key,
+                      viewedStep.template,
+                    ) ? (
+                      <div className="flex flex-col gap-3">
+                        <h4 className="border-b border-slate-200 pb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                          {paper.title}
+                        </h4>
+                        <StageFields
+                          stage={viewedStep.key}
+                          template={viewedStep.template}
+                          place={paper.key}
+                          values={draft.fields}
+                          disabled={pending}
+                          invalid={invalid}
+                          narrow
+                          banks={banks}
+                          letterheads={letterheads}
+                          onChange={setFields}
+                        />
+                      </div>
+                    ) : null}
+                    <ItemsEditor
                       stage={viewedStep.key}
-                      template={viewedStep.template}
-                      values={draft.fields}
-                      disabled={pending}
-                      invalid={invalid}
-                      narrow={Boolean(paper || uploadedPaper)}
-                      files={files}
-                      onChange={setFields}
-                    />
-                  ) : null}
-                  {definition.items === "entry" ? (
-                    <InquiryItems
+                      document={paper.key}
                       items={draft.lineItems}
                       disabled={pending}
-                      onChange={(lineItems) => setDraft({ ...draft, lineItems })}
-                    />
-                  ) : null}
-                  {paper ? (
-                    <>
-                      {hasFields(
-                        viewedStep.key,
-                        paper.key,
-                        viewedStep.template,
-                      ) ? (
-                        <div className="flex flex-col gap-3">
-                          <h4 className="border-b border-slate-200 pb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                            {paper.title}
-                          </h4>
-                          <StageFields
-                            stage={viewedStep.key}
-                            template={viewedStep.template}
-                            place={paper.key}
-                            values={draft.fields}
-                            disabled={pending}
-                            invalid={invalid}
-                            narrow
-                            banks={banks}
-                            letterheads={letterheads}
-                            onChange={setFields}
-                          />
-                        </div>
-                      ) : null}
-                      <ItemsEditor
-                        stage={viewedStep.key}
-                        document={paper.key}
-                        items={draft.lineItems}
-                        disabled={pending}
-                        invalid={invalid}
-                        onChange={(lineItems) =>
-                          setDraft({ ...draft, lineItems })
-                        }
-                      />
-                      <TablesEditor
-                        stage={viewedStep.key}
-                        document={paper.key}
-                        tables={draft.tables ?? {}}
-                        disabled={pending}
-                        onChange={(name, rows) =>
-                          setDraft({
-                            ...draft,
-                            tables: { ...draft.tables, [name]: rows },
-                          })
-                        }
-                      />
-                    </>
-                  ) : null}
-                </div>
-              ) : (
-                <>
-                  {hasFields(viewedStep.key, STEP_FORM, viewedStep.template) ? (
-                    <div className="print:hidden">
-                      <StageAnswers
-                        stage={viewedStep.key}
-                        template={viewedStep.template}
-                        values={shown.fields}
-                        files={files}
-                      />
-                    </div>
-                  ) : null}
-                  {definition.items === "entry" ? (
-                    <div className="print:hidden">
-                      <InquiryItems items={shown.lineItems} disabled />
-                    </div>
-                  ) : null}
-                </>
-              )}
-
-              {paper ? (
-                <div className="min-w-0">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
-                    <div className="flex flex-wrap gap-1 rounded-lg bg-slate-200/70 p-1">
-                      {papers.map((doc) => (
-                        <button
-                          key={doc.key}
-                          type="button"
-                          aria-pressed={doc.key === paper.key}
-                          onClick={() => setOpenDocument(doc.key)}
-                          className={[
-                            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                            doc.key === paper.key
-                              ? "bg-white text-slate-900 shadow-sm"
-                              : "text-slate-600 hover:text-slate-900",
-                          ].join(" ")}
-                        >
-                          <DocumentIcon className="h-3.5 w-3.5" />
-                          {doc.title}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      disabled={editable && dirty}
-                      title={
-                        editable && dirty
-                          ? "Save first, so the printout matches what is saved"
-                          : undefined
+                      invalid={invalid}
+                      onChange={(lineItems) =>
+                        setDraft({ ...draft, lineItems })
                       }
-                      onClick={() => window.print()}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      <PrinterIcon />
-                      Print {paper.title}
-                    </button>
+                    />
+                    <TablesEditor
+                      stage={viewedStep.key}
+                      document={paper.key}
+                      tables={draft.tables ?? {}}
+                      disabled={pending}
+                      onChange={(name, rows) =>
+                        setDraft({
+                          ...draft,
+                          tables: { ...draft.tables, [name]: rows },
+                        })
+                      }
+                    />
+                  </>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                {hasFields(viewedStep.key, STEP_FORM, viewedStep.template) ? (
+                  <div className="print:hidden">
+                    <StageAnswers
+                      stage={viewedStep.key}
+                      template={viewedStep.template}
+                      values={shown.fields}
+                      files={files}
+                    />
                   </div>
-                  {/* Shown a little smaller on a laptop screen so it fits beside
-                      the form; it always prints full size. */}
-                  <div
-                    className={
-                      editable
-                        ? "xl:max-2xl:[zoom:0.8] print:[zoom:1]"
+                ) : null}
+                {definition.items === "entry" ? (
+                  <div className="print:hidden">
+                    <InquiryItems items={shown.lineItems} disabled />
+                  </div>
+                ) : null}
+              </>
+            )}
+
+            {paper ? (
+              <div className="min-w-0">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+                  <div className="seg">
+                    {papers.map((doc) => (
+                      <button
+                        key={doc.key}
+                        type="button"
+                        aria-pressed={doc.key === paper.key}
+                        onClick={() => setOpenDocument(doc.key)}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <DocumentIcon className="h-3.5 w-3.5" />
+                        {doc.title}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={editable && dirty}
+                    title={
+                      editable && dirty
+                        ? "Save first, so the printout matches what is saved"
                         : undefined
                     }
+                    onClick={() => window.print()}
+                    className="btn btn-secondary btn-sm"
                   >
+                    <PrinterIcon />
+                    Print {paper.title}
+                  </button>
+                </div>
+                <div className="overflow-x-auto print:overflow-visible">
                   <PaperProvider
                     state={{
                       company: paperCompany,
@@ -932,111 +927,117 @@ export function InquiryDetailClient({
                   >
                     <StagePaper document={paper.key} />
                   </PaperProvider>
-                  </div>
                 </div>
-              ) : uploadedPaper ? (
-                <div className="min-w-0 print:hidden">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <p className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
-                      <DocumentIcon className="h-4 w-4" />
-                      {uploadedPaper.fileName}
-                    </p>
-                    <a
-                      href={files.hrefOf(uploadedPaper.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn btn-secondary btn-sm"
-                    >
-                      Open in a new tab
-                    </a>
-                  </div>
-                  {uploadedPaper.contentType === "application/pdf" ? (
-                    <iframe
-                      title={uploadedPaper.fileName}
-                      src={files.hrefOf(uploadedPaper.id)}
-                      className="h-[75vh] w-full rounded-lg border border-slate-300 bg-white"
-                    />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element -- an uploaded scan, served as it is
-                    <img
-                      src={files.hrefOf(uploadedPaper.id)}
-                      alt={uploadedPaper.fileName}
-                      className="w-full rounded-lg border border-slate-300 bg-white"
-                    />
-                  )}
+              </div>
+            ) : uploadedPaper ? (
+              <div className="min-w-0 print:hidden">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                    <DocumentIcon className="h-4 w-4" />
+                    {uploadedPaper.fileName}
+                  </p>
+                  <a
+                    href={files.hrefOf(uploadedPaper.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Open in a new tab
+                  </a>
                 </div>
-              ) : null}
-            </div>
-
-            {error ? (
-              <p
-                role="alert"
-                className="flex items-start gap-2 border-t border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:px-5 print:hidden"
-              >
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                {error}
-              </p>
+                {uploadedPaper.contentType === "application/pdf" ? (
+                  <iframe
+                    title={uploadedPaper.fileName}
+                    src={files.hrefOf(uploadedPaper.id)}
+                    className="h-[75vh] w-full rounded-lg border border-slate-300 bg-white"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- an uploaded scan, served as it is
+                  <img
+                    src={files.hrefOf(uploadedPaper.id)}
+                    alt={uploadedPaper.fileName}
+                    className="w-full rounded-lg border border-slate-300 bg-white"
+                  />
+                )}
+              </div>
             ) : null}
+          </div>
 
-            {editable ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-4 sm:px-5 print:hidden">
+          {error ? (
+            <p
+              role="alert"
+              className="flex items-start gap-2 border-t border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:px-5 print:hidden"
+            >
+              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+              {error}
+            </p>
+          ) : null}
+
+          {editable ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-4 sm:px-5 print:hidden">
+              <button
+                type="button"
+                disabled={pending || !dirty}
+                onClick={() => {
+                  setDraft(saved);
+                  setInvalid(new Set());
+                  setError(null);
+                }}
+                className="btn btn-secondary"
+              >
+                Discard
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  type="button"
+                  type="submit"
                   disabled={pending || !dirty}
-                  onClick={() => {
-                    setDraft(saved);
-                    setInvalid(new Set());
-                    setError(null);
-                  }}
                   className="btn btn-secondary"
                 >
-                  Discard
+                  Save
                 </button>
-                <div className="flex flex-wrap items-center gap-2">
+                {currentStep.approvalRequired ? (
                   <button
-                    type="submit"
-                    disabled={pending || !dirty}
-                    className="btn btn-secondary"
+                    type="button"
+                    disabled={pending}
+                    onClick={() => void sendForApproval()}
+                    className="btn btn-primary !items-center !py-1.5 text-left"
                   >
-                    Save
-                  </button>
-                  {currentStep.approvalRequired ? (
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => void sendForApproval()}
-                      className="btn btn-primary !items-center !py-1.5 text-left"
-                    >
-                      <span className="flex flex-col leading-tight">
-                        <span>Send for Approval</span>
-                        <span className="text-xs font-normal text-blue-100">
-                          Goes to {approver} to approve
-                        </span>
+                    <span className="flex flex-col leading-tight">
+                      <span>Send for Approval</span>
+                      <span className="text-xs font-normal text-violet-100">
+                        Goes to {approver} to approve
                       </span>
-                      <ArrowRightIcon className="h-5 w-5" />
-                    </button>
-                  ) : (
-                    <NextStepButton
-                      nextStep={nextStep}
-                      disabled={pending}
-                      onClick={() => void save(true)}
-                    />
-                  )}
-                </div>
+                    </span>
+                    <ArrowRightIcon className="h-5 w-5" />
+                  </button>
+                ) : (
+                  <NextStepButton
+                    nextStep={nextStep}
+                    disabled={pending}
+                    onClick={() => void save(true)}
+                  />
+                )}
               </div>
-            ) : viewingCurrent &&
-              canEdit(inquiry) &&
-              inquiry.currentStageApproved ? (
-              <div className="flex justify-end border-t border-slate-200 px-4 py-4 sm:px-5 print:hidden">
-                <NextStepButton
-                  nextStep={nextStep}
-                  disabled={pending}
-                  onClick={() => void save(true)}
-                />
-              </div>
-            ) : null}
-          </form>
-        </div>
+            </div>
+          ) : viewingCurrent &&
+            canEdit(inquiry) &&
+            inquiry.currentStageApproved ? (
+            <div className="flex justify-end border-t border-slate-200 px-4 py-4 sm:px-5 print:hidden">
+              <NextStepButton
+                nextStep={nextStep}
+                disabled={pending}
+                onClick={() => void save(true)}
+              />
+            </div>
+          ) : null}
+        </form>
+
+        <InquiryExtras
+          key={`${inquiry.currentStage}-${inquiry.status}`}
+          inquiry={inquiry}
+          pending={pending}
+          actions={sideActions}
+        />
       </div>
     </main>
   );

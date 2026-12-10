@@ -168,7 +168,7 @@ export function InquiriesListPanel({
                 setStage(active ? null : item.key);
               }}
               className={[
-                "card min-w-0 cursor-pointer px-2.5 py-2 text-left transition-colors hover:border-blue-300",
+                "card min-w-0 cursor-pointer px-2.5 py-2 text-left transition-colors hover:border-violet-300",
                 active ? "!border-primary !bg-primary-soft" : "",
               ].join(" ")}
             >
@@ -240,24 +240,21 @@ export function InquiriesListPanel({
               : "No inquiries match what you picked above."}
           </p>
         ) : (
-          <table className="w-full min-w-[46rem] text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
+          <table className="table min-w-[46rem]">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5">Inquiry</th>
-                <th className="px-3 py-2.5">Step</th>
-                <th className="px-3 py-2.5">Handled by</th>
-                <th className="px-3 py-2.5 text-right">Value (AED)</th>
-                <th className="px-4 py-2.5">Needed by</th>
+                <th>Inquiry</th>
+                <th>Step</th>
+                <th>Handled by</th>
+                <th className="text-right">Value (AED)</th>
+                <th>Needed by</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {shown.map((item) => {
                 const staff = assignable[item.owningDepartmentKey] ?? [];
                 return (
-                  <tr
-                    key={item.id}
-                    className="transition-colors hover:bg-slate-50"
-                  >
+                  <tr key={item.id}>
                     <td className="px-4 py-3">
                       <Link
                         href={detailHref(item)}

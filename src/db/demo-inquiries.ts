@@ -52,6 +52,8 @@ type DemoInquiry = {
   /** Days from today the customer needs it by. */
   neededIn: number;
   items: [description: string, quantity: string, unit: string, price: string][];
+  /** Days ago the customer first asked, so the months on the dashboard differ. */
+  openedDaysAgo?: number;
   /** The step it is left at; "done" runs it to the end. */
   reach: InquiryStageKey | "done";
   /** Leave the step it stops at without anyone assigned. */
@@ -81,6 +83,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "100345678900003",
     address: "Office 4, Ras Al Khor Industrial 2, Dubai",
     title: "GI pipe supports, 40 nos",
+    openedDaysAgo: 4,
     neededIn: 14,
     items: [
       ['GI pipe support 2", galvanised', "40", "Nos", "85"],
@@ -96,6 +99,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "100456789000003",
     address: "Industrial Area 11, Sharjah",
     title: "MS staircase with railing",
+    openedDaysAgo: 11,
     neededIn: 30,
     items: [
       ["MS staircase, 14 steps, painted", "1", "Set", "9800"],
@@ -112,6 +116,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "100567890100003",
     address: "Plot 88, Jebel Ali Free Zone, Dubai",
     title: "Machining of flanges, 6 inch",
+    openedDaysAgo: 26,
     neededIn: 10,
     items: [['Flange 6" facing and drilling', "24", "Nos", "140"]],
     reach: "job_card",
@@ -124,6 +129,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "100678901200003",
     address: "Quay 3, Hamriyah Free Zone, Sharjah",
     title: "Aluminium gangway repair",
+    openedDaysAgo: 48,
     jobType: "export",
     neededIn: 5,
     items: [
@@ -140,6 +146,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "100789012300003",
     address: "Al Dhaid Road, Sharjah",
     title: "Feed hopper fabrication",
+    openedDaysAgo: 74,
     neededIn: -4,
     items: [["MS feed hopper 2 m³, primed", "2", "Nos", "7250"]],
     reach: "tax_invoice",
@@ -152,6 +159,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "100890123400003",
     address: "Showroom 7, Umm Ramool, Dubai",
     title: "Decorative SS screens",
+    openedDaysAgo: 118,
     neededIn: -20,
     items: [["SS mirror-finish screen 1.2 × 2.4 m", "6", "Nos", "2150"]],
     reach: "done",
@@ -164,6 +172,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "",
     address: "Rusayl Industrial Estate, Muscat, Oman",
     title: "Galvanised pipe spools for export",
+    openedDaysAgo: 63,
     jobType: "export",
     neededIn: 12,
     items: [
@@ -180,6 +189,7 @@ const DEMO_INQUIRIES: DemoInquiry[] = [
     trn: "",
     address: "",
     title: "Sliding gate repair",
+    openedDaysAgo: 96,
     neededIn: 7,
     items: [["Sliding gate track and roller repair", "1", "Job", "0"]],
     reach: "inquiry",
@@ -377,6 +387,18 @@ export async function loadDemoInquiries(
         await closeInquiryForUser(ownerId, orgCode, created.id, demo.lostBecause);
       } else {
         await advance(demo, created.id, inquiryFields);
+      }
+      // Older jobs are dated back; one that is finished was closed a few
+      // weeks after it was opened.
+      if (demo.openedDaysAgo) {
+        const closedDaysAgo = Math.max(demo.openedDaysAgo - 24, 0);
+        await admin`
+          update inquiries set
+            created_at = now() - make_interval(days => ${demo.openedDaysAgo}),
+            closed_at = case when closed_at is null then null
+              else now() - make_interval(days => ${closedDaysAgo}) end
+          where id = ${created.id}
+        `;
       }
     } catch (error) {
       if (!(error instanceof UserError)) throw error;

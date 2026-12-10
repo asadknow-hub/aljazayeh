@@ -219,19 +219,13 @@ export function DeliveriesPanel({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap">
+        <div className="seg">
           {VIEWS.map((item) => (
             <button
               key={item.key}
               type="button"
               aria-pressed={item.key === view}
               onClick={() => setView(item.key)}
-              className={[
-                "border px-2.5 py-1.5 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
-                item.key === view
-                  ? "border-primary bg-primary text-white"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-              ].join(" ")}
             >
               {item.label}
               {item.key === "waiting" && waiting > 0 ? ` (${waiting})` : ""}
@@ -412,7 +406,7 @@ export function DeliveriesPanel({
             </div>
 
             <div className="grid min-h-0 grid-cols-1 gap-3.5 overflow-y-auto px-4 py-4 sm:grid-cols-2 sm:px-5">
-              <div className="flex sm:col-span-2">
+              <div className="seg !flex sm:col-span-2">
                 {DELIVERY_DIRECTIONS.map((item) => (
                   <button
                     key={item.value}
@@ -421,12 +415,7 @@ export function DeliveriesPanel({
                     onClick={() =>
                       set({ direction: item.value as DeliveryDirection })
                     }
-                    className={[
-                      "flex-1 border px-3 py-2 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
-                      item.value === form.direction
-                        ? "border-primary bg-primary text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-                    ].join(" ")}
+                    className="flex-1"
                   >
                     {item.label}
                   </button>

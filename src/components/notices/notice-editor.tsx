@@ -181,19 +181,14 @@ export function NoticeEditor({
 
             <div className="flex flex-col gap-1.5">
               <span className="field-label">What it is</span>
-              <div className="flex flex-wrap">
+              <div className="seg !flex">
                 {NOTICE_KINDS.map((item) => (
                   <button
                     key={item.key}
                     type="button"
                     aria-pressed={item.key === kind}
                     onClick={() => setKind(item.key)}
-                    className={[
-                      "flex-1 border px-3 py-2 text-sm font-medium transition first:rounded-l-lg last:rounded-r-lg",
-                      item.key === kind
-                        ? "border-primary bg-primary text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
-                    ].join(" ")}
+                    className="flex-1"
                   >
                     {item.label}
                   </button>
@@ -319,7 +314,7 @@ export function NoticeEditor({
             >
               <span className="flex flex-col leading-tight">
                 <span>{pending ? "Issuing…" : "Issue it"}</span>
-                <span className="text-xs font-normal text-blue-100">
+                <span className="text-xs font-normal text-violet-100">
                   {chosen.length > 0
                     ? `Goes to ${chosen[0]!.fullName} to sign`
                     : "Goes to Reception to hand over"}
